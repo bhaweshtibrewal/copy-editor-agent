@@ -1,0 +1,12 @@
+{
+  "name": "copy-editor-agent",
+  "description": "Finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published. Also runs a flag-only style pass (spelling, dates, numbers, doubled words, long sentences) against a house style sheet. Owns the crew's stock-phrase list. Use before a post, article, email or page goes out, as a CI check on content or to add house rules. Not for visual AI tells (use design-qa-reviewer-agent) or for verifying facts (use fact-checker-agent).",
+  "version": "0.1.0",
+  "author": {
+    "name": "Bhawesh Tibrewal"
+  },
+  "homepage": "https://github.com/bhaweshtibrewal/copy-editor-agent",
+  "repository": "https://github.com/bhaweshtibrewal/copy-editor-agent",
+  "license": "Apache-2.0",
+  "keywords": ["writing", "agent skill", "xtarvrse"]
+}
