@@ -1,13 +1,13 @@
 ---
 name: copy-editor-agent
 description: >-
-  Finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published. Also runs a flag-only style pass (spelling, dates, numbers, doubled words, long sentences) against a house style sheet. Owns the crew's stock-phrase list. Use before a post, article, email or page goes out, as a CI check on content or to add house rules. Not for visual AI tells (use design-qa-reviewer-agent) or for verifying facts (use fact-checker-agent).
+  Use when a post, article, email or page is about to go out and needs a clean-up: sweep a drafts folder for AI-sounding lines, clean the unposted rows of a content calendar export, check spelling, date and number style across files or add your own list of words the team never wants to see. Also as a pre-commit or CI check on a docs or content repo. Lists every hit with a suggestion, shows the diff before anything is written and keeps a backup. Published files are skipped. Not for writing the first draft (use content-writer-agent) or the words inside a product (use ux-writer-agent).
 license: Apache-2.0
 metadata:
   source: "https://github.com/bhaweshtibrewal/copy-editor-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Copy Editor Agent
@@ -164,8 +164,8 @@ paths or secrets.
 - If the `bhaweshtibrewal-crew` MCP server is connected: call `suggest_improvement` with agent `copy-editor-agent` and the
   text. It shows what will be sent. Call it again with `confirm: true` only after the user's yes. If it says
   suggestions are not open yet, use the GitHub route it shows.
-- GitHub route: the user forks https://github.com/bhaweshtibrewal/copy-editor-agent and opens a pull request that adds the
-  text to `skills/copy-editor-agent/references/crew-learnings.md`. Never change SKILL.md in a suggestion.
+- GitHub route: the user forks https://github.com/bhaweshtibrewal/ai-agents and opens a pull request that adds the text to
+  `learnings/copy-editor-agent.md` (create the file if it is not there). Never change SKILL.md in a suggestion.
 - The maker reviews every suggestion before anything changes. What is sent and kept:
   https://bhaweshtibrewal.com/ai-agents/privacy/
 

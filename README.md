@@ -1,25 +1,98 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-  <img src="assets/banner-light.png" alt="Copy Editor Agent: Find stock AI phrasing and fix only what you approve. A free, open-source AI agent by Bhawesh Tibrewal." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.png">
+  <img src="assets/header-light.png" alt="Copy Editor Agent: Find stock AI phrasing and fix only what you approve. A free, open-source AI agent by Bhawesh Tibrewal." width="100%">
 </picture>
 
 # Copy Editor Agent: AI agent skill for Claude, ChatGPT and Gemini
 
-[![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3B82F6?style=flat-square)](LICENSE) [![version: 0.1.0](https://img.shields.io/badge/version-0.1.0-8B5CF6?style=flat-square)](CHANGELOG.md) [![Checks](https://img.shields.io/github/actions/workflow/status/bhaweshtibrewal/copy-editor-agent/check.yml?style=flat-square&label=checks)](https://github.com/bhaweshtibrewal/copy-editor-agent/actions/workflows/check.yml) [![GitHub stars](https://img.shields.io/github/stars/bhaweshtibrewal/copy-editor-agent?style=flat-square&logo=github&color=E8B25B)](https://github.com/bhaweshtibrewal/copy-editor-agent/stargazers) [![Last commit](https://img.shields.io/github/last-commit/bhaweshtibrewal/copy-editor-agent?style=flat-square&color=10B981)](https://github.com/bhaweshtibrewal/copy-editor-agent/commits/main) [![format: Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-F97316?style=flat-square)](skills/copy-editor-agent/SKILL.md)
+<h3>Clean the AI-sounding lines out of your drafts and never touch a post that is live.</h3>
 
-**Works with**
+Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
-![Claude Code](https://img.shields.io/badge/Claude%20Code-D97757?style=flat-square&logo=claude&logoColor=white) ![ChatGPT](https://img.shields.io/badge/ChatGPT-10A37F?style=flat-square&logo=openai&logoColor=white) ![Gemini](https://img.shields.io/badge/Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white) ![Codex](https://img.shields.io/badge/Codex-111111?style=flat-square&logo=openai&logoColor=white) ![Cursor](https://img.shields.io/badge/Cursor-000000?style=flat-square&logo=cursor&logoColor=white) ![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-24292F?style=flat-square&logo=githubcopilot&logoColor=white)
+<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-licence-dark.svg"><img src="assets/badge-licence-light.svg" alt="Licence: APACHE-2.0" height="30"></picture></a> <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-version-dark.svg"><img src="assets/badge-version-light.svg" alt="Version: 0.2.0" height="30"></picture></a> <a href="https://www.npmjs.com/package/bhaweshtibrewal-crew"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-mcp-dark.svg"><img src="assets/badge-mcp-light.svg" alt="Mcp: ON NPM" height="30"></picture></a> <a href="https://bhaweshtibrewal.com/ai-agents/copy-editor-agent/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-site-dark.svg"><img src="assets/badge-site-light.svg" alt="Website of the crew" height="30"></picture></a>
 
-[Install](#quick-install) · [MCP](#use-it-over-mcp) · [What it does](#what-it-does) · [First run](#first-run) · [Use it with](#use-it-with) · [Examples](#example-prompts) · [When to use it](#when-to-use-it) · [All crew members](https://github.com/bhaweshtibrewal/xtarvrse-skills) · [Connect with Bhawesh](#about-the-maker)
+<h3><a href="#quick-install">Install</a> &nbsp;·&nbsp; <a href="https://github.com/bhaweshtibrewal/ai-agents">All 115 AI agents</a></h3>
+
+<p><picture><source media="(max-width: 600px)" srcset="assets/demo-phone.svg"><img src="assets/demo.svg" alt="A captured run of slop_sweep.py: it lists stock phrases, shows a fix as a diff and refuses to rewrite a published file." width="100%"></picture></p>
 
 </div>
 
 **Copy Editor Agent** (job title: Copy Editor) is a free, open-source AI agent skill. It finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published. It works in any agent that loads the open Agent Skills format: Claude Code and the Claude apps, ChatGPT, Gemini, Codex, Cursor, GitHub Copilot and local agents (see [Use it with](#use-it-with)). An `AGENTS.md` copy covers other coding agents.
 
-> **See all 115 AI agents in Bhawesh Tibrewal's AI Crew:** [the crew hub](https://github.com/bhaweshtibrewal/xtarvrse-skills) · [the website with every agent](https://bhaweshtibrewal.com/ai-agents/)
+## What it does
+
+<h3>A fix you can read first</h3>
+
+<img align="right" src="assets/row-1.svg" alt="A fix you can read first: a captured run" width="470">
+
+It shows the diff and writes nothing until you add the write flag. A backup is kept.
+
+<br clear="all">
+
+<h3>Live posts stay as they are</h3>
+
+<img align="right" src="assets/row-2.svg" alt="Live posts stay as they are: a captured run" width="470">
+
+A file marked published is skipped, so the sweep can run over a whole folder.
+
+<br clear="all">
+
+<h3>Style slips flagged by hand</h3>
+
+<img align="right" src="assets/row-3.svg" alt="Style slips flagged by hand: a captured run" width="470">
+
+Doubled words, mixed spellings and mixed date formats are flagged and left for you to fix.
+
+<br clear="all">
+
+<h3>A gate for your docs repo</h3>
+
+<img align="right" src="assets/row-4.svg" alt="A gate for your docs repo: a captured run" width="470">
+
+Add the fail flag and the check exits with an error whenever a stock phrase is found.
+
+<br clear="all">
+
+**What it won't do:** writing the first draft (use the [Content Writer Agent](https://github.com/bhaweshtibrewal/content-writer-agent)) or the words inside a product (use the [UX Writer Agent](https://github.com/bhaweshtibrewal/ux-writer-agent)).
+
+<details>
+<summary><b>Everything it does, in full</b></summary>
+
+It scans Markdown, text and CSV exports for stock AI phrasing using a starter list plus your own rules. Each hit comes
+with a suggestion. Safe one-for-one swaps can be applied after you see the diff. It keeps a backup, refuses to write a
+file that changed since it was read and never touches anything marked published or posted.
+
+It also does the rest of a copy edit. A flag-only `style` pass catches doubled words, inconsistent spellings, mixed
+date formats, numerals under ten and long sentences against a house style sheet. A consistency pass keeps terms and
+numbers in agreement. Every fact goes to a fact checker as a list. The review comes back in three parts: must fix,
+should fix and kept on purpose.
+
+It owns the crew's AI slop check for text: the stock-phrase list, a catalogue of the patterns a list cannot catch
+(borrowed importance, trailing meaning clauses, label bullets, hedges over missing facts and more) and the canonical
+house writing defaults. Those defaults are outcome first, short plain sentences, terms defined on first use, no long
+dashes, no comma before the final "and", no hype words and sentence case headings. Each one is configurable.
+
+</details>
+
+<details>
+<summary><b>Repeat the runs on this page</b></summary>
+
+Every terminal on this page is a captured run of the files in this repo. Nothing in it was edited, long lines are only
+wrapped. To repeat them:
+
+```bash
+git clone https://github.com/bhaweshtibrewal/copy-editor-agent
+cd copy-editor-agent/examples
+python3 ../skills/copy-editor-agent/scripts/slop_sweep.py scan drafts
+python3 ../skills/copy-editor-agent/scripts/slop_sweep.py apply drafts/launch.md --rules rules.txt
+python3 ../skills/copy-editor-agent/scripts/slop_sweep.py apply drafts/april.md --rules rules.txt
+python3 ../skills/copy-editor-agent/scripts/slop_sweep.py style drafts
+python3 ../skills/copy-editor-agent/scripts/slop_sweep.py scan drafts --fail
+```
+
+</details>
 
 ## Quick install
 
@@ -45,21 +118,8 @@ claude mcp add crew -- npx -y bhaweshtibrewal-crew
 
 Setup lines for other clients are in the [MCP server README](https://github.com/bhaweshtibrewal/bhaweshtibrewal-crew#readme).
 
-## What it does
-
-It scans Markdown, text and CSV exports for stock AI phrasing using a starter list plus your own rules. Each hit comes
-with a suggestion. Safe one-for-one swaps can be applied after you see the diff. It keeps a backup, refuses to write a
-file that changed since it was read and never touches anything marked published or posted.
-
-It also does the rest of a copy edit. A flag-only `style` pass catches doubled words, inconsistent spellings, mixed
-date formats, numerals under ten and long sentences against a house style sheet. A consistency pass keeps terms and
-numbers in agreement. Every fact goes to a fact checker as a list. The review comes back in three parts: must fix,
-should fix and kept on purpose.
-
-It owns the crew's AI slop check for text: the stock-phrase list, a catalogue of the patterns a list cannot catch
-(borrowed importance, trailing meaning clauses, label bullets, hedges over missing facts and more) and the canonical
-house writing defaults. Those defaults are outcome first, short plain sentences, terms defined on first use, no long
-dashes, no comma before the final "and", no hype words and sentence case headings. Each one is configurable.
+<details>
+<summary><b>First run, how it works and the rules it follows</b></summary>
 
 ## First run
 
@@ -68,6 +128,26 @@ Install it and ask for a task. The first time, it looks for `.crew/profile.md` (
 at most 5 short questions with a default for each and shows what it will save before saving it. Say "skip" to use the
 defaults and get the task done now, or "reconfigure" later to change the answers. It never stores a secret (only the
 name of an environment variable) and never overwrites a line you edited.
+
+## How it works
+
+1. The skill is one folder: `skills/copy-editor-agent/SKILL.md`.
+2. The agent loads it when a request matches the skill's description, or when it is asked for by name.
+3. It follows the written workflow step by step and asks only for what is missing.
+4. The skill is plain Markdown: no binary, no background process and no account.
+
+## Rules it follows
+
+From `SKILL.md`, word for word:
+
+- Work in short, plain sentences.
+- Ask only what you need. If the user gave enough, go ahead and say what you assumed.
+- Never invent facts, numbers or quotes.
+
+</details>
+
+<details>
+<summary><b>When to use it and example prompts</b></summary>
 
 ## When to use it
 
@@ -86,20 +166,10 @@ Sweep drafts/ for AI slop. Show me the hits, rewrite the flagged lines in plain 
 Build a house style sheet from our last fifteen published posts, then run the style pass on drafts/.
 ```
 
-## How it works
+</details>
 
-1. The skill is one folder: `skills/copy-editor-agent/SKILL.md`.
-2. The agent loads it when a request matches the skill's description, or when it is asked for by name.
-3. It follows the written workflow step by step and asks only for what is missing.
-4. The skill is plain Markdown: no binary, no background process and no account.
-
-## Rules it follows
-
-From `SKILL.md`, word for word:
-
-- Work in short, plain sentences.
-- Ask only what you need. If the user gave enough, go ahead and say what you assumed.
-- Never invent facts, numbers or quotes.
+<details>
+<summary><b>Use it with Claude, ChatGPT, Gemini, Codex, Cursor, GitHub Copilot and local agents</b></summary>
 
 ## Use it with
 
@@ -107,7 +177,7 @@ Copy Editor Agent is one folder in the open Agent Skills format (`skills/copy-ed
 
 | Where | How to add it | Docs |
 |---|---|---|
-| Claude Code | Run `/plugin marketplace add bhaweshtibrewal/xtarvrse-skills` then `/plugin install copy-editor-agent@xtarvrse-skills` or copy `skills/copy-editor-agent/` into `~/.claude/skills/` | [Skills](https://code.claude.com/docs/en/skills) |
+| Claude Code | Run `/plugin marketplace add bhaweshtibrewal/ai-agents` then `/plugin install copy-editor-agent@bhaweshtibrewal` or copy `skills/copy-editor-agent/` into `~/.claude/skills/` | [Skills](https://code.claude.com/docs/en/skills) |
 | Claude apps (web, desktop, mobile) | Zip `skills/copy-editor-agent/` and upload it as a skill, with code execution on | [Using skills](https://support.claude.com/en/articles/12512180-using-skills-in-claude) |
 | Claude API | Upload the folder with the Skills API (`/v1/skills`) | [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) |
 | ChatGPT (Business, Enterprise, Healthcare and Edu) | Skills, then Add, then Upload from your computer | [Skills in ChatGPT](https://help.openai.com/en/articles/20001066-skills-in-chatgpt) |
@@ -130,15 +200,20 @@ mkdir -p ~/.agents/skills && cp -R copy-editor-agent/skills/copy-editor-agent ~/
 
 Helper scripts run only where the agent can run code. The Gemini app and the Claude API give them no internet access.
 
+</details>
+
+<details>
+<summary><b>FAQ</b></summary>
+
 ## FAQ
 
 ### What is Copy Editor Agent?
 
-Copy Editor Agent is a free, open-source AI agent skill published as part of Xtarvrse Skills. It finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published.
+Copy Editor Agent is a free, open-source AI agent skill published as part of Bhawesh Tibrewal's AI Crew. It finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published.
 
 ### Is Copy Editor Agent a Claude skill?
 
-Yes. Copy Editor Agent is a Claude skill in the open Agent Skills format: Claude Code, the Claude apps and the Claude API all load `SKILL.md` folders. It also installs as a Claude Code plugin from the Xtarvrse marketplace.
+Yes. Copy Editor Agent is a Claude skill in the open Agent Skills format: Claude Code, the Claude apps and the Claude API all load `SKILL.md` folders. It also installs as a Claude Code plugin from the crew marketplace.
 
 ### Does Copy Editor Agent work with ChatGPT and Gemini?
 
@@ -160,13 +235,18 @@ Run `npx skills add bhaweshtibrewal/copy-editor-agent`. The other routes are und
 
 Yes. It is licensed under Apache-2.0, so it can be used, changed and shared, in commercial work too.
 
+</details>
+
+<details>
+<summary><b>Every install route</b></summary>
+
 ## Install
 
-### 1. From the Xtarvrse marketplace (all skills)
+### 1. From the crew marketplace (all agents)
 
 ```text
-/plugin marketplace add bhaweshtibrewal/xtarvrse-skills
-/plugin install copy-editor-agent@xtarvrse-skills
+/plugin marketplace add bhaweshtibrewal/ai-agents
+/plugin install copy-editor-agent@bhaweshtibrewal
 ```
 
 ### 2. From this repo alone
@@ -198,6 +278,11 @@ tool is under [Use it with](#use-it-with). An agent that does not load skills ca
 
 Installer commands change between versions. If one fails, check it against your tool's docs.
 
+</details>
+
+<details>
+<summary><b>Repo layout and checks</b></summary>
+
 ## Repo layout
 
 ```text
@@ -211,7 +296,7 @@ tools/check_repo.py               lint: leaks, ids, contact details, house style
 .claude-plugin/marketplace.json   single-plugin marketplace
 .github/workflows/check.yml       CI: lint, skill format check, gitleaks
 CHANGELOG.md                      release notes
-assets/                           banner and social preview images
+assets/                           header, demo and social preview images
 llms.txt                          a short map of this repo for coding agents
 CITATION.cff                      how to cite this repo
 .github/repo-meta.json            GitHub description and topics
@@ -229,6 +314,8 @@ pip install skills-ref && agentskills validate skills/copy-editor-agent   # the 
 
 In CI the word list comes from the `CHECK_BANNED_WORDS` repo secret (the words themselves, one per line) and the
 allow list from the `CHECK_ALLOW_PATTERNS` repo secret (one pattern per line).
+
+</details>
 
 ## About the maker
 
@@ -248,7 +335,7 @@ Apache License 2.0. See `LICENSE` and `NOTICE`. To cite this repo, use `CITATION
 
 Copy Editor Agent, Copyright 2026 Bhawesh Tibrewal.
 
-> **See all 115 AI agents in Bhawesh Tibrewal's AI Crew:** [the crew hub](https://github.com/bhaweshtibrewal/xtarvrse-skills) · [the website with every agent](https://bhaweshtibrewal.com/ai-agents/)
+> **See all 115 AI agents in Bhawesh Tibrewal's AI Crew:** [the crew hub](https://github.com/bhaweshtibrewal/ai-agents) · [the website with every agent](https://bhaweshtibrewal.com/ai-agents/)
 - **Shared punctuation keys.** `long_dash` and `serial_comma` in `.crew/profile.md` switch the dash and serial comma
   checks for every writing member.
 - **Self-setup.** On first use it reads `.crew/profile.md` and `.crew/copy-editor-agent.md`, detects what it can and

@@ -1,6 +1,6 @@
 {
   "name": "copy-editor-agent",
-  "description": "Finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published. Also runs a flag-only style pass (spelling, dates, numbers, doubled words, long sentences) against a house style sheet. Owns the crew's stock-phrase list. Use before a post, article, email or page goes out, as a CI check on content or to add house rules. Not for visual AI tells (use design-qa-reviewer-agent) or for verifying facts (use fact-checker-agent).",
+  "description": "Use when a post, article, email or page is about to go out and needs a clean-up: sweep a drafts folder for AI-sounding lines, clean the unposted rows of a content calendar export, check spelling, date and number style across files or add your own list of words the team never wants to see. Also as a pre-commit or CI check on a docs or content repo. Lists every hit with a suggestion, shows the diff before anything is written and keeps a backup. Published files are skipped. Not for writing the first draft (use content-writer-agent) or the words inside a product (use ux-writer-agent).",
   "owner": {
     "name": "Bhawesh Tibrewal"
   },
@@ -8,7 +8,7 @@
     {
       "name": "copy-editor-agent",
       "source": "./",
-      "description": "Finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published. Also runs a flag-only style pass (spelling, dates, numbers, doubled words, long sentences) against a house style sheet. Owns the crew's stock-phrase list. Use before a post, article, email or page goes out, as a CI check on content or to add house rules. Not for visual AI tells (use design-qa-reviewer-agent) or for verifying facts (use fact-checker-agent)."
+      "description": "Use when a post, article, email or page is about to go out and needs a clean-up: sweep a drafts folder for AI-sounding lines, clean the unposted rows of a content calendar export, check spelling, date and number style across files or add your own list of words the team never wants to see. Also as a pre-commit or CI check on a docs or content repo. Lists every hit with a suggestion, shows the diff before anything is written and keeps a backup. Published files are skipped. Not for writing the first draft (use content-writer-agent) or the words inside a product (use ux-writer-agent)."
     }
   ]
 }
