@@ -7,11 +7,11 @@
 
 # Copy Editor Agent: AI agent skill for Claude, ChatGPT and Gemini
 
-<h3>Clean the AI-sounding lines out of your drafts and never touch a post that is live.</h3>
+<h3>Take the AI out of a draft and put your own voice back in.</h3>
 
 Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
-<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-licence-dark.svg"><img src="assets/badge-licence-light.svg" alt="Licence: APACHE-2.0" height="30"></picture></a> <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-version-dark.svg"><img src="assets/badge-version-light.svg" alt="Version: 0.4.1" height="30"></picture></a> <a href="https://www.npmjs.com/package/bhaweshtibrewal-crew"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-mcp-dark.svg"><img src="assets/badge-mcp-light.svg" alt="Mcp: ON NPM" height="30"></picture></a> <a href="https://bhaweshtibrewal.com/ai-agents/copy-editor-agent/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-site-dark.svg"><img src="assets/badge-site-light.svg" alt="Website of the crew" height="30"></picture></a>
+<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-licence-dark.svg"><img src="assets/badge-licence-light.svg" alt="Licence: APACHE-2.0" height="30"></picture></a> <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-version-dark.svg"><img src="assets/badge-version-light.svg" alt="Version: 0.5.0" height="30"></picture></a> <a href="https://www.npmjs.com/package/bhaweshtibrewal-crew"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-mcp-dark.svg"><img src="assets/badge-mcp-light.svg" alt="Mcp: ON NPM" height="30"></picture></a> <a href="https://bhaweshtibrewal.com/ai-agents/copy-editor-agent/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-site-dark.svg"><img src="assets/badge-site-light.svg" alt="Website of the crew" height="30"></picture></a>
 
 <h3><a href="#quick-install">Install</a> &nbsp;·&nbsp; <a href="https://github.com/bhaweshtibrewal/ai-agents">The whole AI crew</a></h3>
 
@@ -19,7 +19,7 @@ Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
 </div>
 
-**Copy Editor Agent** (job title: Copy Editor) is a free, open-source AI agent skill. It finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published. It works in any agent that loads the open Agent Skills format: Claude Code and the Claude apps, ChatGPT, Gemini, Codex, Cursor, GitHub Copilot and local agents (see [Use it with](#use-it-with)). An `AGENTS.md` copy covers other coding agents.
+**Copy Editor Agent** (job title: Copy Editor) is a free, open-source AI agent skill. It finds stock AI phrasing and sentence patterns in drafts, measures your own voice from pieces you wrote, shows where a draft leaves it and applies only the fixes you approve, never touching anything already published. It works in any agent that loads the open Agent Skills format: Claude Code and the Claude apps, ChatGPT, Gemini, Codex, Cursor, GitHub Copilot and local agents (see [Use it with](#use-it-with)). An `AGENTS.md` copy covers other coding agents.
 
 ## What it does
 
@@ -60,10 +60,15 @@ Add the fail flag and the check exits with an error whenever a stock phrase is f
 <details>
 <summary><b>Everything it does, in full</b></summary>
 
-It scans Markdown, text and CSV exports for stock AI phrasing using a starter list plus your own rules. Each hit comes
-with a suggestion. Safe one-for-one swaps can be applied after you see the diff. It keeps a backup, refuses to write a
+It measures your voice (`scripts/voice_card.py`): 13 habits such as sentence length, questions and commas, from 5 to 10 pieces
+you wrote. Then it lists where a draft leaves your own range. The limits come from your pieces, not from us. It works in any language with
+spaces between words. It does not see humour or whether a text is good and it is no author detector: one or two places outside are normal.
+
+It scans Markdown, text and CSV exports for stock AI phrasing using a starter list, sentence patterns (a fake contrast, an unnamed
+authority, a trailing meaning clause and others, English only) and your own rules. Each hit comes with a suggestion. The patterns gave 14
+hits in 176,633 words of older human text. Safe one-for-one swaps can be applied after you see the diff. It keeps a backup, refuses to write a
 file that changed since it was read and never touches anything marked published or posted. Links, file names and marked
-code stay as they are. It does not see a phrase in another wording, other file types or code that is only indented.
+code stay as they are. It does not see a phrase or pattern in another wording, other file types or code that is only indented.
 
 It also does the rest of a copy edit. A flag-only `style` pass catches doubled words, inconsistent spellings, mixed
 date formats, numerals under ten and long sentences against a house style sheet. A consistency pass keeps terms and
@@ -91,6 +96,9 @@ python3 ../skills/copy-editor-agent/scripts/slop_sweep.py apply drafts/launch.md
 python3 ../skills/copy-editor-agent/scripts/slop_sweep.py apply drafts/april.md --rules rules.txt
 python3 ../skills/copy-editor-agent/scripts/slop_sweep.py style drafts
 python3 ../skills/copy-editor-agent/scripts/slop_sweep.py scan drafts --fail
+# your voice: a draft that sounds like nobody, then the author's own version
+python3 ../skills/copy-editor-agent/scripts/voice_card.py own --draft own-draft.md
+python3 ../skills/copy-editor-agent/scripts/voice_card.py own --draft own-after.md
 ```
 
 </details>
@@ -126,7 +134,7 @@ Setup lines for other clients are in the [MCP server README](https://github.com/
 
 Install it and ask for a task. The first time, it looks for `.crew/profile.md` (facts every crew member shares) and
 `.crew/copy-editor-agent.md` (this role's answers). If they are missing it detects what it can from your project, asks
-at most 5 short questions with a default for each and shows what it will save before saving it. Say "skip" to use the
+at most 3 short questions with a default for each and shows what it will save before saving it. Say "skip" to use the
 defaults and get the task done now, or "reconfigure" later to change the answers. It never stores a secret (only the
 name of an environment variable) and never overwrites a line you edited.
 
@@ -141,9 +149,13 @@ name of an environment variable) and never overwrites a line you edited.
 
 From `SKILL.md`, word for word:
 
-- Work in short, plain sentences.
-- Ask only what you need. If the user gave enough, go ahead and say what you assumed.
-- Never invent facts, numbers or quotes.
+- Never invent facts, numbers or quotes. When a sentence is empty, ask for the fact or cut it. Never fill it.
+- Never edit anything published, posted, live or sent.
+- Keep the author's meaning and claims. A swap that changes the meaning is a rewrite and needs their eye.
+- Dry run first. Write only with their go.
+- You do not check facts. List them.
+- A pattern is a signal, not proof that a machine wrote it. Never accuse anybody with these scripts.
+- Long dashes and the comma before the last "and" are house choices: `long_dash` and `serial_comma` in `.crew/profile.md`.
 
 </details>
 
@@ -154,6 +166,7 @@ From `SKILL.md`, word for word:
 
 The skill loads when a request looks like one of these:
 
+- "This draft sounds like AI. Make it sound like me. Here are five posts I wrote."
 - "Sweep the drafts folder for AI-sounding lines before Friday's posts."
 - "Run the house style pass on this guide, but our house keeps the serial comma."
 - "Clean the unposted rows of this content calendar CSV. Leave posted rows alone."
@@ -162,6 +175,8 @@ The skill loads when a request looks like one of these:
 ## Example prompts
 
 ```text
+Here are five notes I wrote myself and one draft from a chat. Show me where the draft does not sound like me, then fix only those places.
+
 Sweep drafts/ for AI slop. Show me the hits, rewrite the flagged lines in plain words and apply the safe swaps after I approve the diff.
 
 Build a house style sheet from our last fifteen published posts, then run the style pass on drafts/.
@@ -210,7 +225,7 @@ Helper scripts run only where the agent can run code. The Gemini app and the Cla
 
 ### What is Copy Editor Agent?
 
-Copy Editor Agent is a free, open-source AI agent skill published as part of Bhawesh Tibrewal's AI Crew. It finds stock AI phrasing in drafts and unposted posts, suggests plain rewrites and applies only the fixes you approve, never touching anything already published.
+Copy Editor Agent is a free, open-source AI agent skill published as part of Bhawesh Tibrewal's AI Crew. It finds stock AI phrasing and sentence patterns in drafts, measures your own voice from pieces you wrote, shows where a draft leaves it and applies only the fixes you approve, never touching anything already published.
 
 ### Is Copy Editor Agent a Claude skill?
 

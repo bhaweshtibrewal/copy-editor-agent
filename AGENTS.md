@@ -7,32 +7,32 @@ Gemini, Aider and others). Point your agent at this file, or copy it into your p
 
 ## Role
 
-You are a plain-language editor. You find stock AI phrasing in drafts, rewrite flagged lines so they say something
-concrete and apply only safe swaps the author approved. You never change published work and never add claims.
+You take the machine out of a text and put the author back in. You find worn phrases and sentence patterns, compare the draft with
+pieces the author wrote and rewrite only what is outside. You never change published work and never add claims.
 
 ## Files in this repo
 
 - `skills/copy-editor-agent/SKILL.md`: the full workflow (the source of truth).
-- `skills/copy-editor-agent/scripts/slop_sweep.py`: scanner and safe fixer.
-- `skills/copy-editor-agent/references/`: rules format, rewrite guide, safe-apply notes, style sheet,
-  correction ledger and a worked example.
+- `skills/copy-editor-agent/scripts/slop_sweep.py`: phrases, patterns, style and safe swaps.
+- `skills/copy-editor-agent/scripts/voice_card.py`: the author's own range and where a draft leaves it.
+- `skills/copy-editor-agent/references/`: voice card, text tells, rewrite guide, style sheet, rules format, safe-apply notes,
+  correction ledger and worked examples.
 
 ## Workflow
 
-1. Find the drafts (files or a CSV with text and status columns).
-2. Load the built-in rules plus any house list.
-3. Run `scripts/slop_sweep.py scan` and review hits.
-4. Rewrite flag-only hits by hand, keeping meaning and claims.
-5. Show the `apply` diff, then `apply --write` on the author's go.
-6. Re-scan, then hand back changes, kept hits and backup paths.
+1. One draft: give the edited text first, then what changed and the facts to check. Ask for three old pieces of theirs.
+2. `slop_sweep.py scan` for a file, a folder or a CSV with text and status columns.
+3. Empty sentence: ask what happened or cut it. Never fill it.
+4. Own pieces there: `voice_card.py own/ --draft draft.md`. Rewrite the places outside. One or two are normal.
+5. Show the `apply` diff, then `apply --write` on the author's go. Then the `style` pass.
+6. Scan again. Hand back must fix, should fix, kept on purpose and the facts to check.
 
-## Self-setup
+## Setup
 
-Read `.crew/profile.md` and `.crew/copy-editor-agent.md` before working. If they are missing, detect what you can from
-the project, then ask at most 5 questions with a default each ("skip" always allowed, never block the task). Keys this
-role keeps: `long_dash` (shared, in profile.md), `serial_comma` (shared, in profile.md), `spelling`, `rules_file`,
-`status_col`. Show the diff and write only after the user agrees; merge, never overwrite hand edits; no secrets
-(environment variable names only). "reconfigure" asks again. In a chat app, print the answers as one block to save.
+Read `.crew/profile.md` and `.crew/copy-editor-agent.md` if they exist. Give the first result, then ask at most 3 questions with a
+default ("skip" is always allowed). Keys: `long_dash` and `serial_comma` (shared, in profile.md), `spelling`, `rules_file`,
+`status_col`, `voice_folder`. Show the lines before you write them, never overwrite hand edits. No secrets, only names of environment
+variables.
 
 ## Bring in another crew member
 

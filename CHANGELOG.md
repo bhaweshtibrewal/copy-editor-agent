@@ -2,6 +2,18 @@
 
 All notable changes to Copy Editor Agent are listed here. Versions follow semantic versioning.
 
+## v0.5.0
+
+- New: `scripts/voice_card.py` measures your own pieces and shows where a draft leaves your range: sentence lengths, questions, commas,
+  heavy paragraphs and long words you never used. The limits are your own lowest and highest values.
+- New: `scan` finds sentence patterns, not only phrases: fake contrast, "serves as", "experts say", "this highlights", a comma with a
+  trailing meaning clause, label bullets and others. 30 bad and 30 clean sentences are tests. In 176,633 words of older human text
+  they gave 14 hits.
+- Fixed: a text full of these patterns got "0 hit(s)" although the catalogue describes them. **`scan --fail` can turn red where it was green.**
+  `--no-tells` brings the old behaviour back.
+- New: `references/voice-card.md`, with a test on four old authors and what the card cannot tell.
+- Changed: one author with one draft is the default. `SKILL.md` gives a first result before it asks anything and is shorter.
+
 ## v0.4.1
 
 - Fixed: `apply --write` changed links and code. `leverage => use` turned a link to `/leverage` into `/use`. Links, file names, inline code and fenced code blocks are left alone now.

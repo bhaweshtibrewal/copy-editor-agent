@@ -14,7 +14,10 @@ Lines starting with # are comments. Matching ignores case. Anything marked publi
 Markdown front matter `status:` or a CSV status column (--status-col, or a column named status). A phrase may wrap over a
 line. apply leaves links, file names, inline code and fenced code blocks alone. Standard library only.
 
-What it does not see: a phrase in another wording or tense, text in other files than .md, .markdown, .mdx, .txt and .csv, text
+scan also looks for sentence patterns, such as a fake contrast, an unnamed authority or a trailing meaning clause (TELLS below,
+English only, --no-tells turns them off).
+
+What it does not see: a phrase or pattern in another wording, a habit of another language, text in other files than .md, .markdown, .mdx, .txt and .csv, text
 inside images and code that is only indented (apply treats it as text, so read the diff).
 Exit codes: 0 done, 1 hits with --fail, 2 nothing could be read or a file, column or rule is wrong.
 """
@@ -77,6 +80,31 @@ re:{DASH}
 """
 TEXT_EXT = {".md", ".markdown", ".txt", ".mdx"}
 
+# The patterns of references/ai-tells-text.md that a word list misses. Flag only, English only. (name, what to do, pattern)
+Q = "['\u2019]"
+START = r"(?:^|(?<=[.!?]\s))"
+TELLS = [
+    ("fake contrast", "say only what is true", rf"\b(?:is|are|was|were)(?: not|n{Q}t) (?:just|only|merely|simply) [^.;:\n]{{1,70}}[.,;:]\s(?:it|they|this|that|we)(?:{Q}s|{Q}re| is| are| was| were)\b"),
+    ("fake contrast", "say only what is true", rf"\bnot about [^.,;:\n]{{1,50}}[.,;:]\s(?:it|this|that)(?:{Q}s| is) about\b|\bnot only [^.;:\n]{{1,70}},? but(?: also)?\b"),
+    ("fake contrast", "say what it has", r"\bno [^.,\n]{1,40}[.,] no [^.,\n]{1,40}[.,] just\b"),
+    ("fancy verb for is", "use is or has", r"\b(?:serves|stands|functions) as (?:an?|the|our|your)\b"),
+    ("unnamed authority", "name the source or cut it", r"(?<!the )(?<!our )(?<!their )(?<!these )(?<!two )(?<!three )\b(?:experts|studies|research|analysts|surveys|industry reports|many people)\s(?:agree|say|says|shows?|suggests?|believe|indicates?|confirms?|argue|ha(?:s|ve) shown)\b"),
+    ("pointing back", "give the next fact instead", START + r"(?:this|these|that|it) (?:highlights?|underscores?|underlines?|showcases?|illustrates?|speaks volumes|demonstrates? (?:the|how|our)|reflects? (?:the|our|a) (?:commitment|growing|broader|importance)|shows? the (?:importance|value|power|need))\b"),
+    ("trailing meaning clause", "end at the fact", r",\s(?:(?:further|thereby|thus|ultimately|truly|effectively) )?(?:highlighting|underscoring|underlining|showcasing|reflecting|emphasi[sz]ing|demonstrating|reinforcing|cementing|solidifying|fostering|empowering|paving the way|symboli[sz]ing|signall?ing|elevating|transforming|positioning|driving|marking a)\b[^.!?\n]{3,}[.!?]"),
+    ("borrowed importance", "say what it did", r"\b(?:play(?:s|ed|ing)?) an? (?:vital|crucial|key|pivotal|critical|central|significant|essential) (?:role|part)\b|\bmark(?:s|ed)? a (?:significant|major|pivotal|new) (?:milestone|step|chapter|shift|moment|turning point)\b|\b(?:pivotal|defining|watershed) moment\b|\bnow more than ever\b"),
+    ("scene setting", "start with the point", rf"\bin (?:a|an|the) (?:world|era|age) (?:where|of|that)\b|\bin today{Q}s (?:[\w-]+,? ){{0,3}}(?:world|landscape|era|age|environment|market|economy)\b"),
+    ("assistant voice", "delete it", rf"\b(?:great|excellent) question\b|\bi hope this helps\b|\blet me know if you(?:{Q}d like| would like| want me)\b|\bwould you like me to\b|\bas an ai (?:language )?model\b|\bhere(?:{Q}s| is) (?:a|the|your) (?:revised|polished|refined|rewritten|updated) (?:version|draft|post|copy|text)\b|{START}(?:certainly|absolutely)!"),
+    ("hype word", "one property the reader can check", r"\b(?:robust(?! (?:standard|regression|estimat))|pivotal|transformative|groundbreaking|holistic(?:ally)?|vibrant|tapestry|synerg(?:y|ies|istic)|frictionless|state-of-the-art|next-level|turbocharge[sd]?|empower(?:s|ed)?|foster(?:s|ed)|bustling|meticulously|multifaceted|ever-(?:changing|growing)|treasure trove)\b"),
+    ("hype word", "name the result", r"\bunlock(?:s|ed|ing)? (?:your|new|growth|value|hidden|its|their|the (?:full|true|value|potential))\b"),
+    ("stiff link word", "delete it or use and, but, so", START + r"(?:moreover|furthermore|additionally|in essence|ultimately|notably|importantly),"),
+    ("staged pause", "say it straight", rf"\bthe (?:result|best part|catch|kicker|takeaway|secret)\?|\bhere{Q}s the (?:catch|kicker|twist)\b|\bsound familiar\?|\blet that sink in\b|\bread that again\b"),
+    ("everybody opener", "name the one reader", rf"\bwhether you(?:{Q}re| are) an? [^.,;\n]{{1,50}} or an?\b"),
+    ("confident fog", "say what changed and by how much", r"\bthe future of [\w ]{2,30} is (?:here|bright|now)\b|\bpossibilities are endless\b|\bonly time will tell\b|\bthe rest is history\b"),
+    ("summary ending", "end on the last new fact", r"^(?:in summary|to summari[sz]e|overall|all in all|to sum up),"),
+    ("label bullets", "plain sentences or a table", r"(?:^[ \t]*(?:[-*+\u2022]|\d+\.)\s+\*\*[^*\n]{1,60}(?:\*\*:|:\*\*|\.\*\*)[^\n]*(?:\n|\Z)){3,}"),
+    ("placeholder left in", "fill it or cut the line", r"\[(?:your|insert|company|client|product|customer|first|last) ?[^\]\n]{0,30}\](?!\()|\blorem ipsum\b"),
+]
+
 
 GAP = r"(?:[ \t\u00a0]+|[ \t]*\r?\n[ \t>]*)"  # between two words: spaces or one line end, never an empty line
 FILE_END = re.compile(r"\.(?:md|mdx|txt|csv|json|ya?ml|toml|html?|css|jsx?|tsx?|py|sh|png|jpe?g|gif|svg|webp|pdf)\b", re.I)
@@ -121,12 +149,20 @@ def parse_rules(text: str) -> list[tuple[re.Pattern, str | None, str]]:
     return rules
 
 
+def tell_rules():
+    return [(re.compile(rx, re.I | re.M), None, f"tell: {name}: {do}") for name, do, rx in TELLS]
+
+
 def is_published(text: str) -> bool:
     m = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)\r?\n---", text, re.S)
     if not m:
         return False
     st = re.search(r"^status:\s*(.+)$", m.group(1), re.M | re.I)
     return bool(st and PUBLISHED.search(st.group(1)))
+
+
+def shorten(text: str, most=90) -> str:
+    return text if len(text) <= most else text[:most].rstrip() + "..."
 
 
 def find(text: str, rules) -> list[dict]:
@@ -136,16 +172,25 @@ def find(text: str, rules) -> list[dict]:
             if not m.group(0) or re.search(r"\n[ \t\r]*\n", m.group(0)):
                 continue  # a match never runs over an empty line
             start = text.rfind("\n", 0, m.start()) + 1
-            kept = inside(m, spans)
+            tell = label.startswith("tell: ")  # a pattern may hold a link; it only counts as kept when all of it is code or link
+            kept = any(a <= m.start() and m.end() <= b for a, b in spans) if tell else inside(m, spans)
             hits.append({"line": text.count("\n", 0, m.start()) + 1, "col": m.start() - start + 1,
-                         "match": re.sub(r"\s*\n[\s>]*", " ", m.group(0)), "rule": label,
+                         "match": shorten(re.sub(r"\s*\n[\s>]*", " ", m.group(0))) if tell else re.sub(r"\s*\n[\s>]*", " ", m.group(0)), "rule": label, "span": m.span(),
                          "fix": None if kept else fix, "kept": kept, "order": order})
-    return sorted(hits, key=lambda h: (h["line"], h["order"], h["col"]))
+    # A pattern that only repeats what the word list, or an earlier pattern, found at the same place is dropped.
+    taken, once = [], []
+    for h in sorted(hits, key=lambda h: h["order"]):
+        if not (h["rule"].startswith("tell: ") and any(a < h["span"][1] and h["span"][0] < b for a, b in taken)):
+            once.append(h)
+            taken.append(h["span"])
+    return sorted(once, key=lambda h: (h["line"], h["order"], h["col"]))
 
 
 def advice(hit) -> str:
     if hit["kept"]:
         return "in a link or code, left alone"
+    if hit["rule"].startswith("tell: "):
+        return hit["rule"][6:]
     return hit["fix"] if hit["fix"] is not None else "rewrite by hand"
 
 
@@ -276,7 +321,7 @@ class Tally:
 
 
 def scan(paths, rules, text_col="text", status_col=None, out=sys.stdout, tally=None) -> int:
-    total, tally = 0, tally or Tally()
+    total, tells, words, tally = 0, 0, 0, tally or Tally()
     for path in expand(paths, tally.other):
         text = tally.read(path)
         if text is None:
@@ -291,8 +336,9 @@ def scan(paths, rules, text_col="text", status_col=None, out=sys.stdout, tally=N
                     tally.published += 1
                     continue
                 tally.checked += 1
+                words += len((row[text_col] or "").split())
                 for h in find(row[text_col] or "", rules):
-                    total += 1
+                    total, tells = total + 1, tells + h["rule"].startswith("tell: ")
                     print(f"{path}:row {i}: {h['match']!r} -> {advice(h)}", file=out)
             continue
         if is_published(text):
@@ -300,11 +346,14 @@ def scan(paths, rules, text_col="text", status_col=None, out=sys.stdout, tally=N
             print(f"{path}: published, skipped", file=out)
             continue
         tally.checked += 1
+        words += len(text.split())
         for h in find(text, rules):
-            total += 1
+            total, tells = total + 1, tells + h["rule"].startswith("tell: ")
             print(f"{path}:{h['line']}:{h['col']}: {h['match']!r} -> {advice(h)}", file=out)
     if tally.checked:
         print(f"{total} hit(s)", file=out)
+        if tells:
+            print(f"{tells} of them are sentence patterns: {1000 * tells / words:.1f} per 1,000 words. Older human texts: 0.1", file=out)
     tally.close(out)
     return total
 
@@ -518,6 +567,7 @@ def run(argv=None) -> int:
     p.add_argument("paths", nargs="+")
     p.add_argument("--rules", help="extra rules file, added to the defaults")
     p.add_argument("--only-rules", action="store_true", help="use only --rules, not the defaults")
+    p.add_argument("--no-tells", action="store_true", help="scan: only the word list, not the patterns")
     p.add_argument("--text-col", default="text")
     p.add_argument("--status-col")
     p.add_argument("--write", action="store_true", help="apply: actually save the fixes")
@@ -548,7 +598,7 @@ def run(argv=None) -> int:
         if not parse_rules(own):
             raise ValueError(f"the rules file {a.rules} holds no rule")
         text += "\n" + own
-    rules = parse_rules(text)
+    rules = parse_rules(text) + ([] if a.no_tells or a.only_rules else tell_rules())
     if _pick(None, facts, "long_dash", _choice("flag", "allow"), "flag") == "allow":
         rules = [r for r in rules if not r[2].startswith("re:" + DASH)]
     tally = Tally()
