@@ -8,7 +8,7 @@
     {
       "name": "copy-editor-agent",
       "source": "./",
-      "description": "Use when a post, article, email or page is about to go out and needs a clean-up: sweep a drafts folder for AI-sounding lines, clean the unposted rows of a content calendar export, check spelling, date and number style across files or add your own list of words the team never wants to see. Also as a pre-commit or CI check on a docs or content repo. Lists every hit with a suggestion, shows the diff before anything is written and keeps a backup. Published files are skipped. Not for writing the first draft (use content-writer-agent) or the words inside a product (use ux-writer-agent)."
+      "description": "Use when a post, article, email or page is about to go out and needs a clean-up or sounds like AI and should sound like you: sweep a drafts folder for AI-sounding lines, measure your own voice from pieces you wrote and show where a draft leaves it, clean the unposted rows of a content calendar export, check spelling, date and number style across files or add your own list of words the team never wants to see. Also as a pre-commit or CI check on a docs or content repo. Lists every hit with a suggestion, shows the diff before anything is written and keeps a backup. Published files are skipped. Not for writing the first draft (use content-writer-agent) or the words inside a product (use ux-writer-agent)."
     }
   ]
 }

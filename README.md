@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.png">
-  <img src="assets/header-light.png" alt="Copy Editor Agent: Find stock AI phrasing and fix only what you approve. A free, open-source AI agent by Bhawesh Tibrewal." width="100%">
+  <img src="assets/header-light.png" alt="Copy Editor Agent: Take the AI out of a draft and put your own voice back in. A free, open-source AI agent by Bhawesh Tibrewal." width="100%">
 </picture>
 
 # Copy Editor Agent: AI agent skill for Claude, ChatGPT and Gemini
@@ -15,7 +15,7 @@ Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
 <h3><a href="#quick-install">Install</a> &nbsp;·&nbsp; <a href="https://github.com/bhaweshtibrewal/ai-agents">The whole AI crew</a></h3>
 
-<p><picture><source media="(max-width: 600px)" srcset="assets/demo-phone.svg"><img src="assets/demo.svg" alt="A captured run of slop_sweep.py: it lists stock phrases, shows a fix as a diff and refuses to rewrite a published file." width="100%"></picture></p>
+<p><picture><source media="(max-width: 600px)" srcset="assets/demo-phone.svg"><img src="assets/demo.svg" alt="A captured run of voice_card.py: a draft from a chat is measured against five pieces the author wrote and falls outside their range in seven places." width="100%"></picture></p>
 
 </div>
 
@@ -23,9 +23,17 @@ Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
 ## What it does
 
+<h3>Worn phrases, line by line</h3>
+
+<img align="right" src="assets/row-1.svg" alt="Worn phrases, line by line: a captured run" width="470">
+
+It lists each stock phrase and sentence pattern with its place and what to do about it.
+
+<br clear="all">
+
 <h3>A fix you can read first</h3>
 
-<img align="right" src="assets/row-1.svg" alt="A fix you can read first: a captured run" width="470">
+<img align="right" src="assets/row-2.svg" alt="A fix you can read first: a captured run" width="470">
 
 It shows the diff and writes nothing until you add the write flag. A backup is kept.
 
@@ -33,25 +41,9 @@ It shows the diff and writes nothing until you add the write flag. A backup is k
 
 <h3>Live posts stay as they are</h3>
 
-<img align="right" src="assets/row-2.svg" alt="Live posts stay as they are: a captured run" width="470">
+<img align="right" src="assets/row-3.svg" alt="Live posts stay as they are: a captured run" width="470">
 
 A file marked published is skipped, so the sweep can run over a whole folder.
-
-<br clear="all">
-
-<h3>Style slips flagged by hand</h3>
-
-<img align="right" src="assets/row-3.svg" alt="Style slips flagged by hand: a captured run" width="470">
-
-Doubled words, mixed spellings and mixed date formats are flagged and left for you to fix.
-
-<br clear="all">
-
-<h3>A gate for your docs repo</h3>
-
-<img align="right" src="assets/row-4.svg" alt="A gate for your docs repo: a captured run" width="470">
-
-Add the fail flag and the check exits with an error whenever a stock phrase is found.
 
 <br clear="all">
 
@@ -91,14 +83,10 @@ wrapped. To repeat them:
 ```bash
 git clone https://github.com/bhaweshtibrewal/copy-editor-agent
 cd copy-editor-agent/examples
+python3 ../skills/copy-editor-agent/scripts/voice_card.py own --draft own-draft.md | grep -v 'look at'
 python3 ../skills/copy-editor-agent/scripts/slop_sweep.py scan drafts
 python3 ../skills/copy-editor-agent/scripts/slop_sweep.py apply drafts/launch.md --rules rules.txt
 python3 ../skills/copy-editor-agent/scripts/slop_sweep.py apply drafts/april.md --rules rules.txt
-python3 ../skills/copy-editor-agent/scripts/slop_sweep.py style drafts
-python3 ../skills/copy-editor-agent/scripts/slop_sweep.py scan drafts --fail
-# your voice: a draft that sounds like nobody, then the author's own version
-python3 ../skills/copy-editor-agent/scripts/voice_card.py own --draft own-draft.md
-python3 ../skills/copy-editor-agent/scripts/voice_card.py own --draft own-after.md
 ```
 
 </details>
