@@ -2,6 +2,15 @@
 
 All notable changes to Copy Editor Agent are listed here. Versions follow semantic versioning.
 
+## v0.5.2
+
+Found by an independent review. Update before you run `apply --write` on a folder you did not write yourself.
+
+- Fixed: `apply --write` on a folder followed links and could rewrite a file outside that folder. Links are counted and not followed now. A link you name yourself is refused and a backup is never written through one.
+- Fixed: a rules file named in `.crew/profile.md` was used without a word. In a folder from somebody else that is their file and one rule can turn a sentence round. The script says where the rules come from and `apply --write` stops until you name the file with `--rules`. **If you write with your own profile rules, add `--rules` to that line.**
+- Fixed: `style` and `scan` could take minutes on long runs of hyphens, open links or backticks.
+- Fixed: control codes and invisible characters in a draft went to your screen. They are written out now, for example as `\x1b`.
+
 ## v0.5.1
 
 - Fixed: `slop_sweep.py scan` found listed words only as they stand in the list. "Leveraging", "seamlessly", "unlocks" and "comprehensive solutions" passed. The usual forms are flagged now and never changed for you. In the same 176,633 words of older human text the count stays at 14 hits. **`scan --fail` can turn red where it was green.**

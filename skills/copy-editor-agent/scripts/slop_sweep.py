@@ -20,12 +20,14 @@ English only, --no-tells turns them off).
 It also finds the usual forms of the built-in words (leveraging, seamlessly). A rule of your own matches exactly what you wrote.
 
 What it does not see: a phrase or pattern in another wording, a habit of another language, text in other files than .md, .markdown, .mdx, .txt and .csv, text
-inside images and code that is only indented (apply treats it as text, so read the diff).
+inside images, a link to a file outside the folder (counted, never followed) and code that is only indented (apply treats it as
+text, so read the diff).
 Exit codes: 0 done, 1 hits with --fail, 2 nothing could be read or a file, column or rule is wrong.
 """
 from __future__ import annotations
 
 import argparse
+import bisect
 import csv
 import difflib
 import hashlib
@@ -33,6 +35,7 @@ import io
 import pathlib
 import re
 import sys
+import unicodedata
 
 DASH = chr(0x2014)  # the long dash, written as a code point so this file holds none
 DEFAULT_RULES = f"""
@@ -92,7 +95,7 @@ TELLS = [
     ("fancy verb for is", "use is or has", r"\b(?:serves|stands|functions) as (?:an?|the|our|your)\b"),
     ("unnamed authority", "name the source or cut it", r"(?<!the )(?<!our )(?<!their )(?<!these )(?<!two )(?<!three )\b(?:experts|studies|research|analysts|surveys|industry reports|many people)\s(?:agree|say|says|shows?|suggests?|believe|indicates?|confirms?|argue|ha(?:s|ve) shown)\b"),
     ("pointing back", "give the next fact instead", START + r"(?:this|these|that|it) (?:highlights?|underscores?|underlines?|showcases?|illustrates?|speaks volumes|demonstrates? (?:the|how|our)|reflects? (?:the|our|a) (?:commitment|growing|broader|importance)|shows? the (?:importance|value|power|need))\b"),
-    ("trailing meaning clause", "end at the fact", r",\s(?:(?:further|thereby|thus|ultimately|truly|effectively) )?(?:highlighting|underscoring|underlining|showcasing|reflecting|emphasi[sz]ing|demonstrating|reinforcing|cementing|solidifying|fostering|empowering|paving the way|symboli[sz]ing|signall?ing|elevating|transforming|positioning|driving|marking a)\b[^.!?\n]{3,}[.!?]"),
+    ("trailing meaning clause", "end at the fact", r",\s(?:(?:further|thereby|thus|ultimately|truly|effectively) )?(?:highlighting|underscoring|underlining|showcasing|reflecting|emphasi[sz]ing|demonstrating|reinforcing|cementing|solidifying|fostering|empowering|paving the way|symboli[sz]ing|signall?ing|elevating|transforming|positioning|driving|marking a)\b[^.!?\n]{3,1000}[.!?]"),
     ("borrowed importance", "say what it did", r"\b(?:play(?:s|ed|ing)?) an? (?:vital|crucial|key|pivotal|critical|central|significant|essential) (?:role|part)\b|\bmark(?:s|ed)? a (?:significant|major|pivotal|new) (?:milestone|step|chapter|shift|moment|turning point)\b|\b(?:pivotal|defining|watershed) moment\b|\bnow more than ever\b"),
     ("scene setting", "start with the point", rf"\bin (?:a|an|the) (?:world|era|age) (?:where|of|that)\b|\bin today{Q}s (?:[\w-]+,? ){{0,3}}(?:world|landscape|era|age|environment|market|economy)\b"),
     ("assistant voice", "delete it", rf"\b(?:great|excellent) question\b|\bi hope this helps\b|\blet me know if you(?:{Q}d like| would like| want me)\b|\bwould you like me to\b|\bas an ai (?:language )?model\b|\bhere(?:{Q}s| is) (?:a|the|your) (?:revised|polished|refined|rewritten|updated) (?:version|draft|post|copy|text)\b|{START}(?:certainly|absolutely)!"),
@@ -120,8 +123,8 @@ FILE_END = re.compile(r"\.(?:md|mdx|txt|csv|json|ya?ml|toml|html?|css|jsx?|tsx?|
 WORD = re.compile(r"[^\s()\[\]<>]+")
 KEEP = re.compile(
     r"^[ \t>]*(?P<fence>`{3,}|~{3,}).*?(?:^[ \t>]*(?P=fence)[`~]*[ \t]*\r?$|\Z)"  # a fenced block
-    r"|(?P<tick>`+)(?!`)(?:(?!\r?\n[ \t]*\r?\n).)+?(?<!`)(?P=tick)(?!`)"  # inline code
-    r"|\]\([^)]*\)|^[ \t]*\[[^\]\n]+\]:[^\n]*"  # the target of a link
+    r"|(?<!`)(?P<tick>`+)(?!`)(?:(?!\r?\n[ \t]*\r?\n).){1,5000}?(?<!`)(?P=tick)(?!`)"  # inline code
+    r"|\]\([^)]{0,2000}\)|^[ \t]*\[[^\]\n]+\]:[^\n]*"  # the target of a link
     r"|(?:https?://|www\.)[^\s<>\"')\]]+"  # a web address
     r"|<[/!a-zA-Z][^<>]*>"
     r"|^(?:slug|url|permalink|canonical|image|path):[^\n]*", re.S | re.M)
@@ -168,6 +171,11 @@ def is_published(text: str) -> bool:
         return False
     st = re.search(r"^status:\s*(.+)$", m.group(1), re.M | re.I)
     return bool(st and PUBLISHED.search(st.group(1)))
+
+
+def shown(text: str) -> str:
+    """Text of a file for the screen: control codes and invisible characters are written out, as \\x1b."""
+    return "".join(ch if ch in "\t\u200d" or unicodedata.category(ch) not in ("Cc", "Cf") else ch.encode("unicode_escape").decode() for ch in text)
 
 
 def shorten(text: str, most=90) -> str:
@@ -257,12 +265,14 @@ def load(path) -> tuple[str, str]:
 
 def write_checked(path: pathlib.Path, expected_hash: str, new: str) -> pathlib.Path:
     """Compare-and-set: refuse if the file changed since it was read. Back up first, verify after."""
+    if path.is_symlink():
+        raise RuntimeError(f"{path}: this is a link to another file; nothing written. Name the file itself.")
     current, mark = load(path)
     if sha(current) != expected_hash:
         raise RuntimeError(f"{path}: changed since it was read; nothing written. Scan again.")
     backup = path.with_name(path.name + ".bak")
     n = 2
-    while backup.exists():
+    while backup.exists() or backup.is_symlink():
         backup = path.with_name(f"{path.name}.bak{n}")
         n += 1
     backup.write_bytes(path.read_bytes())
@@ -290,11 +300,15 @@ def skipped_row(row, status_col):
     return bool(status_col and PUBLISHED.search(row.get(status_col) or ""))
 
 
-def expand(paths, other=None):
+def expand(paths, other=None, links=None):
+    """The files to read. A link found inside a folder may lead anywhere, so it is counted and not followed."""
     for p in map(pathlib.Path, paths):
         if p.is_dir():
             for f in sorted(f for f in p.rglob("*") if f.is_file()):
-                if f.suffix.lower() in TEXT_EXT | {".csv"}:
+                if f.is_symlink():
+                    if links is not None:
+                        links.append(str(f))
+                elif f.suffix.lower() in TEXT_EXT | {".csv"}:
                     yield f
                 elif other is not None:
                     other.append(str(f))
@@ -306,7 +320,7 @@ class Tally:
     """What a run read and what it left out, so that a clean result never hides a file."""
 
     def __init__(self):
-        self.checked, self.published, self.unread, self.other = 0, 0, [], []
+        self.checked, self.published, self.unread, self.other, self.links = 0, 0, [], [], []
 
     def read(self, path):
         """The text of one file, or None when it cannot be read."""
@@ -322,8 +336,13 @@ class Tally:
         print(f"checked {self.checked} text(s), skipped {self.published} published", file=out)
         if self.other:
             print(f"{len(self.other)} file(s) with other endings were not read", file=out)
+        self.say_links(out)
         for u in self.unread:
-            print(f"not read: {u}", file=out)
+            print(shown(f"not read: {u}"), file=out)
+
+    def say_links(self, out=None):
+        if self.links:
+            print(f"{len(self.links)} link(s) to other files were not followed: {shown(', '.join(self.links[:3]))}", file=out)
 
     def empty(self):
         return not self.checked and not self.published
@@ -331,7 +350,7 @@ class Tally:
 
 def scan(paths, rules, text_col="text", status_col=None, out=sys.stdout, tally=None) -> int:
     total, tells, words, tally = 0, 0, 0, tally or Tally()
-    for path in expand(paths, tally.other):
+    for path in expand(paths, tally.other, tally.links):
         text = tally.read(path)
         if text is None:
             continue
@@ -348,17 +367,17 @@ def scan(paths, rules, text_col="text", status_col=None, out=sys.stdout, tally=N
                 words += len((row[text_col] or "").split())
                 for h in find(row[text_col] or "", rules):
                     total, tells = total + 1, tells + h["rule"].startswith("tell: ")
-                    print(f"{path}:row {i}: {h['match']!r} -> {advice(h)}", file=out)
+                    print(f"{shown(str(path))}:row {i}: {h['match']!r} -> {advice(h)}", file=out)
             continue
         if is_published(text):
             tally.published += 1
-            print(f"{path}: published, skipped", file=out)
+            print(f"{shown(str(path))}: published, skipped", file=out)
             continue
         tally.checked += 1
         words += len(text.split())
         for h in find(text, rules):
             total, tells = total + 1, tells + h["rule"].startswith("tell: ")
-            print(f"{path}:{h['line']}:{h['col']}: {h['match']!r} -> {advice(h)}", file=out)
+            print(f"{shown(str(path))}:{h['line']}:{h['col']}: {h['match']!r} -> {advice(h)}", file=out)
     if tally.checked:
         print(f"{total} hit(s)", file=out)
         if tells:
@@ -384,15 +403,15 @@ def apply(path: pathlib.Path, rules, write=False, text_col="text", status_col=No
         new = buf.getvalue() if changed else text
     else:
         if is_published(text):
-            print(f"{path}: published, never rewritten", file=out)
+            print(f"{shown(str(path))}: published, never rewritten", file=out)
             return False
         new = fix_text(text, rules)
     if new == text:
-        print(f"{path}: nothing to fix automatically", file=out)
+        print(f"{shown(str(path))}: nothing to fix automatically", file=out)
         return False
     diff = difflib.unified_diff(text.splitlines(), new.splitlines(), str(path), str(path) + " (fixed)", lineterm="", n=0)
     for row in diff:
-        print(row, file=out)
+        print(shown(row), file=out)
     if not write:
         print("dry run: add --write to save (a .bak copy is kept)", file=out)
         return False
@@ -418,7 +437,7 @@ DATE_FORMS = {
 def style_texts(paths, text_col="text", status_col=None, tally=None):
     """Yield (label, text) for every unpublished file or CSV row."""
     tally = tally or Tally()
-    for path in expand(paths, tally.other):
+    for path in expand(paths, tally.other, tally.links):
         raw = tally.read(path)
         if raw is None:
             continue
@@ -440,9 +459,9 @@ def style_texts(paths, text_col="text", status_col=None, tally=None):
             yield str(path), raw
 
 
-SERIAL_COMMA = re.compile(r"\b[\w'-]+(?: [\w'-]+){0,3}, [\w'-]+(?: [\w'-]+){0,3}, (?:and|or) \w+", re.I)
+SERIAL_COMMA = re.compile(r"\b[\w'-]{1,60}(?: [\w'-]{1,60}){0,3}, [\w'-]{1,60}(?: [\w'-]{1,60}){0,3}, (?:and|or) \w+", re.I)
 DOUBLED = re.compile(r"\b(\w+)[^\S\n]+\1\b", re.I)
-HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
+HEADING = re.compile(r"^#{1,6}\s+(\S.*)$")
 MINOR_WORDS = set("a an and as at but by for from in into nor of on or per the to vs via with".split())
 
 
@@ -455,23 +474,31 @@ def title_case(heading: str) -> bool:
 
 def style_check(items, max_words=30, numbers="words-under-10", serial_comma="flag", headings="sentence"):
     """Return flag-only findings as (label, kind, detail). Nothing is ever rewritten by this check."""
-    found, spellings, dates = [], {}, {}
+    found, spellings, dates, joined = [], {}, {}, {}
     for label, text in items:
         text = text.replace("\r\n", "\n")
         lines = text.split("\n")
         # A list or a doubled word may wrap over a line. The line end becomes a space, a heading stays on its own.
         folded = re.sub(r"(?m)^(?!#)(.*\S)\n(?=[^\W\d_])", r"\1 ", text)
         folded = folded if len(folded) == len(text) else text
-        at = lambda rx: [(text.count("\n", 0, m.start()) + 1, m) for m in rx.finditer(folded)]
+        starts = [0] + [m.end() for m in re.finditer("\n", text)]
+
+        def at(rx):
+            by_line = {}
+            for m in rx.finditer(folded):
+                by_line.setdefault(bisect.bisect_right(starts, m.start()), []).append(m)
+            return by_line
+
         commas, doubles = at(SERIAL_COMMA), at(DOUBLED)
         for n, line in enumerate(lines, 1):
             if serial_comma == "flag":
-                for m in [m for k, m in commas if k == n]:
+                for m in commas.get(n, ()):
                     found.append((f"{label}:{n}", "comma before final and/or", m.group(0)))
             h = HEADING.match(line)
-            if headings == "sentence" and h and title_case(h.group(1)):
-                found.append((f"{label}:{n}", "title case heading", f"{h.group(1)} (style sheet: sentence case)"))
-            for m in [m for k, m in doubles if k == n]:
+            title = h.group(1).rstrip().rstrip("#").rstrip() if h else ""
+            if headings == "sentence" and title_case(title):
+                found.append((f"{label}:{n}", "title case heading", f"{title} (style sheet: sentence case)"))
+            for m in doubles.get(n, ()):
                 if not m.group(1).isdigit():
                     found.append((f"{label}:{n}", "doubled word", m.group(0)))
             if numbers == "words-under-10":
@@ -488,10 +515,10 @@ def style_check(items, max_words=30, numbers="words-under-10", serial_comma="fla
                     spellings.setdefault((a, b), set()).add(w)
         for w in re.findall(r"\b[a-z]+-[a-z]+\b", low):
             spellings.setdefault((w, w.replace("-", "")), set()).add(w)
+            joined.setdefault(w.replace("-", ""), set()).add((w, w.replace("-", "")))
         for w in re.findall(r"\b[a-z]{4,}\b", low):
-            for key in list(spellings):
-                if key[1] == w and key[0] != w and "-" in key[0]:
-                    spellings[key].add(w)
+            for key in joined.get(w, ()):
+                spellings[key].add(w)
         for form, rx in DATE_FORMS.items():
             if rx.search(text):
                 dates.setdefault(form, []).append(label)
@@ -508,7 +535,7 @@ def style(paths, text_col="text", status_col=None, max_words=30, numbers="words-
     tally = tally or Tally()
     found = style_check(style_texts(paths, text_col, status_col, tally), max_words, numbers, serial_comma, headings)
     for where, kind, detail in found:
-        print(f"{where}: {kind}: {detail}", file=out)
+        print(shown(f"{where}: {kind}: {detail}"), file=out)
     if tally.checked:
         print(f"{len(found)} style flag(s). Flag only: fix by hand against the style sheet.", file=out)
     tally.close(out)
@@ -594,6 +621,9 @@ def run(argv=None) -> int:
     a.serial_comma = _pick(a.serial_comma, facts, "serial_comma", _choice("flag", "off"), "flag")
     if not a.rules and facts.get("rules_file") and pathlib.Path(facts["rules_file"]).is_file():
         a.rules = facts["rules_file"]
+        print(f"rules from {shown(a.rules)}, named in the profile {shown(a.profile)}", file=sys.stderr, flush=True)
+        if a.cmd == "apply" and a.write:
+            raise ValueError(f"these rules were not chosen by you, so nothing is written. Read the file, then add --rules {shown(a.rules)}")
     elif not a.rules and facts.get("rules_file"):
         print(f"note: the rules file of the profile was not found and not used: {facts['rules_file']}", file=sys.stderr)
     if a.only_rules and not a.rules:
@@ -612,9 +642,10 @@ def run(argv=None) -> int:
         rules = [r for r in rules if not r[2].startswith("re:" + DASH)]
     tally = Tally()
     if a.cmd == "apply":
-        files = list(expand(a.paths, tally.other))
+        files = list(expand(a.paths, tally.other, tally.links))
         for path in files:
             apply(path, rules, a.write, a.text_col, a.status_col)
+        tally.say_links()
         if not files:
             print("nothing was checked: no text file found")
         return 0 if files else 2

@@ -7,7 +7,7 @@ metadata:
   source: "https://github.com/bhaweshtibrewal/copy-editor-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.5.1"
+  version: "0.5.2"
 ---
 
 # Copy Editor Agent
@@ -79,6 +79,8 @@ overwrite a line the user edited by hand. No secrets in `.crew/`. "reconfigure" 
 | `voice_folder` | none: where their own pieces are |
 
 `slop_sweep.py` reads `long_dash`, `serial_comma` and `rules_file` (`--profile PATH` for another place). A flag you type wins.
+A rules file that only the profile names is announced, and `apply --write` refuses it: read it, then name it yourself with `--rules`.
+In a folder from somebody else it is their file, and a rule can turn the meaning of a sentence round.
 
 ## Hand-offs
 

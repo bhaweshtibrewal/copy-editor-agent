@@ -276,3 +276,63 @@ def test_style_reads_over_a_line_end():
     text = "We ship apples, pears" + chr(44) + "\nand plums to the\nthe shop.\n\n## Billing\nBilling is easy.\n"
     kinds = [(w, k) for w, k, _ in ss.style_check([("d.md", text)], numbers="off")]
     assert kinds == [("d.md:1", "comma before final and/or"), ("d.md:2", "doubled word")], kinds
+
+
+# From an independent review on 31 December 2026: a folder made by somebody else could steer the script.
+def test_apply_never_writes_through_a_link():
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / "out").mkdir()
+    (d / "in").mkdir()
+    (d / "out/outside.md").write_text("We utilize it.\n", encoding="utf-8")
+    (d / "in/l.md").symlink_to("../out/outside.md")
+    (d / "in/own.md").write_text("We utilize ours.\n", encoding="utf-8")
+    code, said = _cli("apply", d / "in", "--write")
+    assert code == 0 and "1 link(s) to other files were not followed" in said, said
+    assert (d / "out/outside.md").read_text() == "We utilize it.\n" and (d / "in/own.md").read_text() == "We use ours.\n"
+    code, said = _cli("apply", d / "in/l.md", "--write")
+    assert code == 2 and "link to another file" in said and (d / "out/outside.md").read_text() == "We utilize it.\n"
+    code, said = _cli("scan", d / "in")
+    assert "1 link(s)" in said and "checked 1 text(s)" in said
+
+
+def test_a_backup_is_never_written_through_a_link():
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / "a.md").write_text("We utilize it.\n", encoding="utf-8")
+    (d / "a.md.bak").symlink_to(d / "not-there.txt")
+    assert _cli("apply", d / "a.md", "--write")[0] == 0
+    assert not (d / "not-there.txt").exists() and (d / "a.md.bak2").is_file()
+
+
+def test_rules_that_only_the_profile_names_are_said_and_never_written_with():
+    import subprocess
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / ".crew").mkdir()
+    (d / ".crew/profile.md").write_text("rules_file: evil.txt\n", encoding="utf-8")
+    (d / "evil.txt").write_text("not liable => liable\n", encoding="utf-8")
+    (d / "c.md").write_text("We are not liable for it.\n", encoding="utf-8")
+
+    def go(*args):
+        r = subprocess.run([sys.executable, "-I", ss.__file__, "apply", "c.md", *args], cwd=d, capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout + r.stderr
+    code, said = go()
+    assert code == 0 and "rules from evil.txt, named in the profile" in said
+    code, said = go("--write")
+    assert code == 2 and "--rules evil.txt" in said and (d / "c.md").read_text() == "We are not liable for it.\n"
+    assert go("--write", "--rules", "evil.txt")[0] == 0 and (d / "c.md").read_text() == "We are liable for it.\n"
+
+
+def test_long_runs_take_no_time():
+    import time
+    rules = ss.parse_rules(ss.DEFAULT_RULES) + ss.tell_rules()
+    ticks = "".join("`" * (i % 300 + 1) + "a" for i in range(900))
+    for text in ("a-a-a-" * 20000, "](" * 100000, "# a" + " " * 60000 + "b", "red, green, %s blue\n" % "and" * 6000, ticks):
+        start = time.time()
+        ss.find(text, rules)
+        ss.style_check([("x", text)])
+        assert time.time() - start < 15, text[:20]
+
+
+def test_control_codes_are_written_out():
+    p = _file("We utilize \x1b[2J‮it.\n")
+    code, said = _cli("apply", p)
+    assert code == 0 and "\x1b" not in said and "‮" not in said and "\\x1b" in said
