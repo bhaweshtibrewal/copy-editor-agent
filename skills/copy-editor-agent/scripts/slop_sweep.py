@@ -17,6 +17,8 @@ line. apply leaves links, file names, inline code and fenced code blocks alone. 
 scan also looks for sentence patterns, such as a fake contrast, an unnamed authority or a trailing meaning clause (TELLS below,
 English only, --no-tells turns them off).
 
+It also finds the usual forms of the built-in words (leveraging, seamlessly). A rule of your own matches exactly what you wrote.
+
 What it does not see: a phrase or pattern in another wording, a habit of another language, text in other files than .md, .markdown, .mdx, .txt and .csv, text
 inside images and code that is only indented (apply treats it as text, so read the diff).
 Exit codes: 0 done, 1 hits with --fail, 2 nothing could be read or a file, column or rule is wrong.
@@ -96,6 +98,13 @@ TELLS = [
     ("assistant voice", "delete it", rf"\b(?:great|excellent) question\b|\bi hope this helps\b|\blet me know if you(?:{Q}d like| would like| want me)\b|\bwould you like me to\b|\bas an ai (?:language )?model\b|\bhere(?:{Q}s| is) (?:a|the|your) (?:revised|polished|refined|rewritten|updated) (?:version|draft|post|copy|text)\b|{START}(?:certainly|absolutely)!"),
     ("hype word", "one property the reader can check", r"\b(?:robust(?! (?:standard|regression|estimat))|pivotal|transformative|groundbreaking|holistic(?:ally)?|vibrant|tapestry|synerg(?:y|ies|istic)|frictionless|state-of-the-art|next-level|turbocharge[sd]?|empower(?:s|ed)?|foster(?:s|ed)|bustling|meticulously|multifaceted|ever-(?:changing|growing)|treasure trove)\b"),
     ("hype word", "name the result", r"\bunlock(?:s|ed|ing)? (?:your|new|growth|value|hidden|its|their|the (?:full|true|value|potential))\b"),
+    ("word form of the list", "rewrite with a plain verb", rf"\bleverag(?:es|ing)\b|\bleveraged\b(?!\s(?:buy-?outs?|loans?|funds?|positions?|debt|companies|company|etfs?)\b)|\butili[sz](?:es|ed|ing)\b|\bthe\sutili[sz]ation of\b|\bdelv(?:es|ed|ing)\b"
+     rf"|\bstreamlin(?:es|ing)\b|\bstreamlined?\b(?=\s(?:your|the|our|their|its|every|all|how|work\w*|process\w*|operations|hiring|onboarding)\b)|\brevolutioni[sz](?:e|es|ed|ing)\b"
+     rf"|\bsupercharg(?:es|ed|ing)\b|\b(?:harness(?:es|ed|ing)?|unlock(?:s|ed|ing)) the (?:full )?power of\b|\bembark(?:s|ed|ing) on (?:a|an|the|your) (?:\w+ )?journey\b|\bnavigat(?:es|ed|ing) the complexit(?:y|ies)\b|\bmov(?:ed?|ing) the needle\b"
+     rf"|\b(?:takes?|taking|took)(?: \w+){{1,3}} to the next level\b|\bgame-?changing\b"),
+    ("word form of the list", "say what it does and add a number", r"\bseamless(?:ly|ness)\b|\beffortless(?:ly)?\b|\bempowering\b|\bcomprehensive (?:\w+ )?(?:solutions?|suites?|platforms?|approach(?:es)?|toolkits?|offerings?|range|set of (?:tools|features|services))\b"
+     r"|\belevat(?:es?|ed|ing) (?:(?:the|your|their|our|its) )?(?:\w+ )?(?:experiences?|brands?|business|content|games?|strateg(?:y|ies)|performance|presence|workflows?|skills?|teams?)\b"
+     r"|\bunlock(?:s|ed|ing)? (?:\w+ )?(?:insights?|opportunit(?:y|ies)|productivity|efficienc(?:y|ies)|possibilit(?:y|ies)|creativity|performance|success|revenue|savings|benefits|potential|innovation)\b"),
     ("stiff link word", "delete it or use and, but, so", START + r"(?:moreover|furthermore|additionally|in essence|ultimately|notably|importantly),"),
     ("staged pause", "say it straight", rf"\bthe (?:result|best part|catch|kicker|takeaway|secret)\?|\bhere{Q}s the (?:catch|kicker|twist)\b|\bsound familiar\?|\blet that sink in\b|\bread that again\b"),
     ("everybody opener", "name the one reader", rf"\bwhether you(?:{Q}re| are) an? [^.,;\n]{{1,50}} or an?\b"),

@@ -2,6 +2,11 @@
 
 All notable changes to Copy Editor Agent are listed here. Versions follow semantic versioning.
 
+## v0.5.1
+
+- Fixed: `slop_sweep.py scan` found listed words only as they stand in the list. "Leveraging", "seamlessly", "unlocks" and "comprehensive solutions" passed. The usual forms are flagged now and never changed for you. In the same 176,633 words of older human text the count stays at 14 hits. **`scan --fail` can turn red where it was green.**
+- Said now: a rule of your own matches exactly what you wrote.
+
 ## v0.5.0
 
 - New: `scripts/voice_card.py` measures your own pieces and shows where a draft leaves your range: sentence lengths, questions, commas,

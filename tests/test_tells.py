@@ -77,3 +77,37 @@ def test_the_switch_and_only_rules():
     for args, want in (([], 1), (["--no-tells"], 0), (["--rules", str(d / "r.txt"), "--only-rules"], 0)):
         with contextlib.redirect_stdout(io.StringIO()):
             assert ss.main(["scan", str(d / "a.md"), "--fail", "--profile", "none", *args]) == want, args
+
+
+# A blind reader of 2026-12-31: "leveraging", "seamlessly", "unlocks" and "comprehensive solutions" passed, "delve" and "robust" were caught.
+FORMS = [
+    "By leveraging your data, teams move faster.", "It leverages your calendar.", "We leveraged the list twice.", "Files sync seamlessly.",
+    "Utilizing the tool is easy.", "The report utilises charts.", "The utilization of colour helps.", "This post delves into pricing.",
+    "Delving into the numbers takes time.", "The app unlocks deeper insights.", "Unlocking productivity starts here.", "We offer comprehensive solutions.",
+    "A comprehensive suite of tools.", "Streamline your workflow.", "It streamlines hiring.", "Streamlining onboarding is hard.",
+    "It elevates the experience.", "Elevating customer experiences since May.", "Set it up effortlessly.", "An effortless start.",
+    "It is revolutionizing retail.", "AI revolutionised the trade.", "It supercharges your sales.", "Supercharging growth is the plan.",
+    "Harnessing the power of data.", "We harnessed the power of maps.", "Embarking on a journey is hard.", "It is empowering teams.",
+    "Navigating the complexities of tax.", "This moved the needle.", "A game-changing update.", "Taking it to the next level.",
+]
+FORMS_CLEAN = [
+    "The bank asked for less leverage.", "The leveraged buyout failed in 1989.", "She has comprehensive insurance.", "A comprehensive school in Leeds.",
+    "The crane elevated the beam.", "Unlock the door, then the gate.", "He unlocks the shop at nine.", "Elevate the leg for ten minutes.",
+    "We harnessed the horse.", "The boat has a streamlined hull.", "Disk utilization is at 40%.", "The needle moved to the left.",
+]
+
+
+def test_word_forms_are_found():
+    missed = [t for t in FORMS if not ss.find(t, RULES)]
+    assert not missed, missed
+    assert all(len(ss.find(t, RULES)) == 1 for t in FORMS), [t for t in FORMS if len(ss.find(t, RULES)) != 1]
+
+
+def test_word_forms_with_a_plain_meaning_stay_quiet():
+    wrong = [(t, [h["match"] for h in ss.find(t, RULES)]) for t in FORMS_CLEAN if tells(t)]
+    assert not wrong, wrong
+
+
+def test_a_word_form_is_only_flagged():
+    for t in FORMS:
+        assert ss.fix_text(t, RULES) == t, t

@@ -5,7 +5,8 @@ trigger that skim. For each one there is a quick way to spot it and a fix. Most 
 what exactly happened, to whom and how much? Put that answer where the habit was.
 
 This file is the copy editor's catalogue. `scripts/slop_sweep.py scan` finds the literal phrases and, since version 0.5.0, most
-patterns marked "script" below. Read the flagged paragraph by hand for the rest.
+patterns marked "script" below. It also finds the forms of a listed word, such as "leveraging" for "leverage" or "seamlessly" for
+"seamless". It flags them and never swaps them. Read the flagged paragraph by hand for the rest.
 Visual tells (layouts, stripes, fonts, stock art) belong to Design QA Reviewer Agent.
 
 ## Tells in a sentence
