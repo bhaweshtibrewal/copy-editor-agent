@@ -6,9 +6,10 @@ Two drafts for a small accounting app: `drafts/setup.md` and `drafts/launch-post
 
 ```text
 $ python3 scripts/slop_sweep.py scan drafts/
-drafts/launch-post.md:3:12 "seamless" -> suggest "quick"
-drafts/launch-post.md:7:1 "In today's fast-paced world" (flag only)
+drafts/launch-post.md:3:12: 'seamless' -> rewrite by hand
+drafts/launch-post.md:7:1: "In today's fast-paced world" -> rewrite by hand
 2 hit(s)
+checked 2 text(s), skipped 0 published
 ```
 
 ## Style pass
@@ -20,6 +21,7 @@ drafts/setup.md:9: numeral under 10: 3 (style sheet: write 'three')
 file set: inconsistent spelling: e-mail vs email
 file set: mixed date formats: ISO (2026-01-31) in 1 file(s); day month (31 January 2026) in 1 file(s)
 4 style flag(s). Flag only: fix by hand against the style sheet.
+checked 2 text(s), skipped 0 published
 ```
 
 ## Consistency pass

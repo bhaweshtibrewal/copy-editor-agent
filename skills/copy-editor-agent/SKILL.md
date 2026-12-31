@@ -7,7 +7,7 @@ metadata:
   source: "https://github.com/bhaweshtibrewal/copy-editor-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 # Copy Editor Agent
@@ -172,7 +172,9 @@ paths or secrets.
 
 ## References
 
-- `scripts/slop_sweep.py`: scan and apply (standard library only).
+- `scripts/slop_sweep.py`: scan and apply (standard library only). `apply` leaves links, file names and marked code alone. It
+  does not see a phrase in another wording or tense, other file types than Markdown, text and CSV or code that is only
+  indented, so read the diff.
 - `references/rules-format.md`: how to write and extend the rules list.
 - `references/rewrite-guide.md`: patterns and how to rewrite them, with an invented example.
 - `references/safe-apply.md`: dry run, compare-and-set, backups and what is never rewritten.

@@ -11,7 +11,12 @@
 
 Rules file: one rule per line. `phrase => replacement` fixes, a bare `phrase` only flags, `re:` starts a regex.
 Lines starting with # are comments. Matching ignores case. Anything marked published, posted or live is skipped:
-Markdown front matter `status:` or a CSV status column. Standard library only.
+Markdown front matter `status:` or a CSV status column (--status-col, or a column named status). A phrase may wrap over a
+line. apply leaves links, file names, inline code and fenced code blocks alone. Standard library only.
+
+What it does not see: a phrase in another wording or tense, text in other files than .md, .markdown, .mdx, .txt and .csv, text
+inside images and code that is only indented (apply treats it as text, so read the diff).
+Exit codes: 0 done, 1 hits with --fail, 2 nothing could be read or a file, column or rule is wrong.
 """
 from __future__ import annotations
 
@@ -67,11 +72,33 @@ world-class
 unparalleled
 let me walk you through
 here's the thing
-re:\\bnot (?:just|only) [^.,;]{{1,40}}, (?:it'?s|but)\\b
+re:\\bnot (?:just|only) [^.,;]{{1,40}}, (?:it['\u2019]?s|but)\\b
 re:{DASH}
 """
-SKIP_WORDS = ("published", "posted", "live", "sent")
 TEXT_EXT = {".md", ".markdown", ".txt", ".mdx"}
+
+
+GAP = r"(?:[ \t\u00a0]+|[ \t]*\r?\n[ \t>]*)"  # between two words: spaces or one line end, never an empty line
+FILE_END = re.compile(r"\.(?:md|mdx|txt|csv|json|ya?ml|toml|html?|css|jsx?|tsx?|py|sh|png|jpe?g|gif|svg|webp|pdf)\b", re.I)
+WORD = re.compile(r"[^\s()\[\]<>]+")
+KEEP = re.compile(
+    r"^[ \t>]*(?P<fence>`{3,}|~{3,}).*?(?:^[ \t>]*(?P=fence)[`~]*[ \t]*\r?$|\Z)"  # a fenced block
+    r"|(?P<tick>`+)(?!`)(?:(?!\r?\n[ \t]*\r?\n).)+?(?<!`)(?P=tick)(?!`)"  # inline code
+    r"|\]\([^)]*\)|^[ \t]*\[[^\]\n]+\]:[^\n]*"  # the target of a link
+    r"|(?:https?://|www\.)[^\s<>\"')\]]+"  # a web address
+    r"|<[/!a-zA-Z][^<>]*>"
+    r"|^(?:slug|url|permalink|canonical|image|path):[^\n]*", re.S | re.M)
+PUBLISHED = re.compile(r"(?<![a-z])(?:re-?)?(?:published|posted|live|sent)(?![a-z])", re.I)
+
+
+def kept_spans(text: str) -> list[tuple[int, int]]:
+    """Where links, file names and code stand. No rule changes anything there."""
+    names = [m.span() for m in WORD.finditer(text) if "@" in m.group(0) or "." in m.group(0) and FILE_END.search(m.group(0))]
+    return [m.span() for m in KEEP.finditer(text)] + names
+
+
+def inside(m, spans) -> bool:
+    return any(a < m.end() and m.start() < b for a, b in spans)
 
 
 def parse_rules(text: str) -> list[tuple[re.Pattern, str | None, str]]:
@@ -84,29 +111,42 @@ def parse_rules(text: str) -> list[tuple[re.Pattern, str | None, str]]:
         if "=>" in line:
             line, fix = (p.strip() for p in line.split("=>", 1))
         if line.startswith("re:"):
-            pat = re.compile(line[3:], re.I)
+            pat = re.compile(line[3:], re.I | re.M)
+        elif not line:
+            raise ValueError(f"a rule without a phrase: {raw.strip()}")
         else:
-            pat = re.compile(r"(?<!\w)" + re.escape(line) + r"(?!\w)", re.I)
+            words = [re.escape(w).replace("'", "['\u2019]").replace(r"\-", "[-\u2010\u2011]") for w in line.split()]
+            pat = re.compile(r"(?<!\w)" + GAP.join(words) + r"(?!\w)", re.I | re.M)
         rules.append((pat, fix, line))
     return rules
 
 
 def is_published(text: str) -> bool:
-    m = re.match(r"---\n(.*?)\n---", text, re.S)
+    m = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)\r?\n---", text, re.S)
     if not m:
         return False
     st = re.search(r"^status:\s*(.+)$", m.group(1), re.M | re.I)
-    return bool(st and any(w in st.group(1).lower() for w in SKIP_WORDS))
+    return bool(st and PUBLISHED.search(st.group(1)))
 
 
 def find(text: str, rules) -> list[dict]:
-    hits = []
-    for n, line in enumerate(text.splitlines(), 1):
-        for pat, fix, label in rules:
-            for m in pat.finditer(line):
-                hits.append({"line": n, "col": m.start() + 1, "match": m.group(0), "rule": label,
-                             "fix": fix if fix is not None else None})
-    return hits
+    hits, spans = [], kept_spans(text)
+    for order, (pat, fix, label) in enumerate(rules):
+        for m in pat.finditer(text):
+            if not m.group(0) or re.search(r"\n[ \t\r]*\n", m.group(0)):
+                continue  # a match never runs over an empty line
+            start = text.rfind("\n", 0, m.start()) + 1
+            kept = inside(m, spans)
+            hits.append({"line": text.count("\n", 0, m.start()) + 1, "col": m.start() - start + 1,
+                         "match": re.sub(r"\s*\n[\s>]*", " ", m.group(0)), "rule": label,
+                         "fix": None if kept else fix, "kept": kept, "order": order})
+    return sorted(hits, key=lambda h: (h["line"], h["order"], h["col"]))
+
+
+def advice(hit) -> str:
+    if hit["kept"]:
+        return "in a link or code, left alone"
+    return hit["fix"] if hit["fix"] is not None else "rewrite by hand"
 
 
 def match_case(src: str, rep: str) -> str:
@@ -118,18 +158,25 @@ def fix_text(text: str, rules) -> str:
     for pat, fix, _ in rules:
         if fix is None:
             continue
+        spans = kept_spans(text)
         if fix:
-            text = pat.sub(lambda m: match_case(m.group(0), fix), text)
+            text = pat.sub(lambda m: m.group(0) if inside(m, spans) else match_case(m.group(0), fix), text)
             continue
         # An empty fix deletes the phrase and the spaces after it. If the phrase opened a
         # sentence (capital first letter), the word that now opens it gets the capital.
         gone = re.compile(pat.pattern + r"[ \t]*", pat.flags)
         parts, pos = [], 0
         for m in gone.finditer(text):
+            if inside(m, spans):
+                continue
             parts.append(text[pos:m.start()])
             pos = m.end()
             if text[:m.start()].endswith(", ") and text[pos:pos + 1] == ",":
                 pos += 1  # "x, filler, y" becomes "x, y"
+                while pos < len(text) and text[pos] in " \t":
+                    pos += 1
+            elif m.group(0)[:1].isupper() and text[pos:pos + 1] == ",":
+                pos += 1  # "Filler, y" becomes "Y"
                 while pos < len(text) and text[pos] in " \t":
                     pos += 1
             if m.group(0)[:1].isupper() and pos < len(text):
@@ -144,9 +191,19 @@ def sha(data: str) -> str:
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
+def load(path) -> tuple[str, str]:
+    """(text, mark). Line ends stay as they are. mark is "", "utf-8" or "utf-16", so a file is written back the way it was."""
+    raw = pathlib.Path(path).read_bytes()
+    mark = "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8" if raw[:3] == b"\xef\xbb\xbf" else ""
+    text = raw.decode("utf-16" if mark == "utf-16" else "utf-8-sig")
+    if "\0" in text:
+        raise ValueError("not UTF-8 text")
+    return text, mark
+
+
 def write_checked(path: pathlib.Path, expected_hash: str, new: str) -> pathlib.Path:
     """Compare-and-set: refuse if the file changed since it was read. Back up first, verify after."""
-    current = path.read_text(encoding="utf-8")
+    current, mark = load(path)
     if sha(current) != expected_hash:
         raise RuntimeError(f"{path}: changed since it was read; nothing written. Scan again.")
     backup = path.with_name(path.name + ".bak")
@@ -154,69 +211,119 @@ def write_checked(path: pathlib.Path, expected_hash: str, new: str) -> pathlib.P
     while backup.exists():
         backup = path.with_name(f"{path.name}.bak{n}")
         n += 1
-    backup.write_text(current, encoding="utf-8")
-    path.write_text(new, encoding="utf-8")
-    if path.read_text(encoding="utf-8") != new:
+    backup.write_bytes(path.read_bytes())
+    path.write_bytes(new.encode("utf-16") if mark == "utf-16" else (b"\xef\xbb\xbf" if mark else b"") + new.encode("utf-8"))
+    if load(path)[0] != new:
         raise RuntimeError(f"{path}: read-back did not match what was written; restore from {backup.name}")
     return backup
 
 
 def csv_rows(text: str, text_col: str, status_col: str | None):
-    reader = csv.DictReader(io.StringIO(text))
+    """(columns, rows, status column). A column that was asked for and is not there stops the run."""
+    reader = csv.DictReader(io.StringIO(text, newline=""))
     rows = list(reader)
-    if text_col not in (reader.fieldnames or []):
-        raise SystemExit(f"column {text_col!r} not found")
-    return reader.fieldnames, rows
+    fields = reader.fieldnames or []
+    if text_col not in fields:
+        raise ValueError(f"column {text_col!r} not found")
+    if status_col and status_col not in fields:
+        raise ValueError(f"status column {status_col!r} not found: published rows could not be told apart")
+    if any(None in r for r in rows):
+        raise ValueError("a row has more cells than the header")
+    return fields, rows, status_col or next((f for f in fields if f.strip().lower() == "status"), None)
 
 
 def skipped_row(row, status_col):
-    return bool(status_col and any(w in (row.get(status_col) or "").lower() for w in SKIP_WORDS))
+    return bool(status_col and PUBLISHED.search(row.get(status_col) or ""))
 
 
-def expand(paths):
+def expand(paths, other=None):
     for p in map(pathlib.Path, paths):
         if p.is_dir():
-            yield from sorted(f for f in p.rglob("*") if f.suffix.lower() in TEXT_EXT | {".csv"})
+            for f in sorted(f for f in p.rglob("*") if f.is_file()):
+                if f.suffix.lower() in TEXT_EXT | {".csv"}:
+                    yield f
+                elif other is not None:
+                    other.append(str(f))
         else:
             yield p
 
 
-def scan(paths, rules, text_col="text", status_col=None, out=sys.stdout) -> int:
-    total = 0
-    for path in expand(paths):
-        text = path.read_text(encoding="utf-8")
+class Tally:
+    """What a run read and what it left out, so that a clean result never hides a file."""
+
+    def __init__(self):
+        self.checked, self.published, self.unread, self.other = 0, 0, [], []
+
+    def read(self, path):
+        """The text of one file, or None when it cannot be read."""
+        try:
+            return load(path)[0]
+        except (OSError, ValueError) as exc:
+            self.unread.append(f"{path} ({getattr(exc, 'strerror', None) or 'not UTF-8 text'})")
+            return None
+
+    def close(self, out):
+        if not self.checked:
+            print("nothing was checked", file=out)
+        print(f"checked {self.checked} text(s), skipped {self.published} published", file=out)
+        if self.other:
+            print(f"{len(self.other)} file(s) with other endings were not read", file=out)
+        for u in self.unread:
+            print(f"not read: {u}", file=out)
+
+    def empty(self):
+        return not self.checked and not self.published
+
+
+def scan(paths, rules, text_col="text", status_col=None, out=sys.stdout, tally=None) -> int:
+    total, tally = 0, tally or Tally()
+    for path in expand(paths, tally.other):
+        text = tally.read(path)
+        if text is None:
+            continue
         if path.suffix.lower() == ".csv":
-            _, rows = csv_rows(text, text_col, status_col)
+            try:
+                _, rows, status = csv_rows(text, text_col, status_col)
+            except ValueError as exc:
+                raise ValueError(f"{path}: {exc}")
             for i, row in enumerate(rows, 2):
-                if skipped_row(row, status_col):
+                if skipped_row(row, status):
+                    tally.published += 1
                     continue
+                tally.checked += 1
                 for h in find(row[text_col] or "", rules):
                     total += 1
-                    print(f"{path}:row {i}: {h['match']!r} -> {h['fix'] if h['fix'] is not None else 'rewrite by hand'}", file=out)
+                    print(f"{path}:row {i}: {h['match']!r} -> {advice(h)}", file=out)
             continue
         if is_published(text):
+            tally.published += 1
             print(f"{path}: published, skipped", file=out)
             continue
+        tally.checked += 1
         for h in find(text, rules):
             total += 1
-            print(f"{path}:{h['line']}:{h['col']}: {h['match']!r} -> {h['fix'] if h['fix'] is not None else 'rewrite by hand'}", file=out)
-    print(f"{total} hit(s)", file=out)
+            print(f"{path}:{h['line']}:{h['col']}: {h['match']!r} -> {advice(h)}", file=out)
+    if tally.checked:
+        print(f"{total} hit(s)", file=out)
+    tally.close(out)
     return total
 
 
 def apply(path: pathlib.Path, rules, write=False, text_col="text", status_col=None, out=sys.stdout) -> bool:
-    text = path.read_text(encoding="utf-8")
+    text, _ = load(path)
     h = sha(text)
     if path.suffix.lower() == ".csv":
-        fields, rows = csv_rows(text, text_col, status_col)
+        fields, rows, status = csv_rows(text, text_col, status_col)
+        changed = False
         for row in rows:
-            if not skipped_row(row, status_col):
-                row[text_col] = fix_text(row[text_col] or "", rules)
+            if not skipped_row(row, status):
+                fixed = fix_text(row[text_col] or "", rules)
+                changed, row[text_col] = changed or fixed != (row[text_col] or ""), fixed
         buf = io.StringIO()
-        w = csv.DictWriter(buf, fieldnames=fields, lineterminator="\n")
+        w = csv.DictWriter(buf, fieldnames=fields, lineterminator="\r\n" if "\r\n" in text else "\n")
         w.writeheader()
         w.writerows(rows)
-        new = buf.getvalue()
+        new = buf.getvalue() if changed else text
     else:
         if is_published(text):
             print(f"{path}: published, never rewritten", file=out)
@@ -250,20 +357,33 @@ DATE_FORMS = {
 }
 
 
-def style_texts(paths, text_col="text", status_col=None):
+def style_texts(paths, text_col="text", status_col=None, tally=None):
     """Yield (label, text) for every unpublished file or CSV row."""
-    for path in expand(paths):
-        raw = path.read_text(encoding="utf-8")
+    tally = tally or Tally()
+    for path in expand(paths, tally.other):
+        raw = tally.read(path)
+        if raw is None:
+            continue
         if path.suffix.lower() == ".csv":
-            for i, row in enumerate(csv.DictReader(io.StringIO(raw)), 2):
-                if status_col and re.search(r"\b(published|posted|live|sent)\b", row.get(status_col, ""), re.I):
+            try:
+                _, rows, status = csv_rows(raw, text_col, status_col)
+            except ValueError as exc:
+                raise ValueError(f"{path}: {exc}")
+            for i, row in enumerate(rows, 2):
+                if skipped_row(row, status):
+                    tally.published += 1
                     continue
-                yield f"{path}:row{i}", row.get(text_col, "")
-        elif not is_published(raw):
+                tally.checked += 1
+                yield f"{path}:row{i}", row.get(text_col) or ""
+        elif is_published(raw):
+            tally.published += 1
+        else:
+            tally.checked += 1
             yield str(path), raw
 
 
 SERIAL_COMMA = re.compile(r"\b[\w'-]+(?: [\w'-]+){0,3}, [\w'-]+(?: [\w'-]+){0,3}, (?:and|or) \w+", re.I)
+DOUBLED = re.compile(r"\b(\w+)[^\S\n]+\1\b", re.I)
 HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
 MINOR_WORDS = set("a an and as at but by for from in into nor of on or per the to vs via with".split())
 
@@ -279,14 +399,21 @@ def style_check(items, max_words=30, numbers="words-under-10", serial_comma="fla
     """Return flag-only findings as (label, kind, detail). Nothing is ever rewritten by this check."""
     found, spellings, dates = [], {}, {}
     for label, text in items:
-        for n, line in enumerate(text.splitlines(), 1):
+        text = text.replace("\r\n", "\n")
+        lines = text.split("\n")
+        # A list or a doubled word may wrap over a line. The line end becomes a space, a heading stays on its own.
+        folded = re.sub(r"(?m)^(?!#)(.*\S)\n(?=[^\W\d_])", r"\1 ", text)
+        folded = folded if len(folded) == len(text) else text
+        at = lambda rx: [(text.count("\n", 0, m.start()) + 1, m) for m in rx.finditer(folded)]
+        commas, doubles = at(SERIAL_COMMA), at(DOUBLED)
+        for n, line in enumerate(lines, 1):
             if serial_comma == "flag":
-                for m in SERIAL_COMMA.finditer(line):
+                for m in [m for k, m in commas if k == n]:
                     found.append((f"{label}:{n}", "comma before final and/or", m.group(0)))
             h = HEADING.match(line)
             if headings == "sentence" and h and title_case(h.group(1)):
                 found.append((f"{label}:{n}", "title case heading", f"{h.group(1)} (style sheet: sentence case)"))
-            for m in re.finditer(r"\b(\w+)\s+\1\b", line, re.I):
+            for m in [m for k, m in doubles if k == n]:
                 if not m.group(1).isdigit():
                     found.append((f"{label}:{n}", "doubled word", m.group(0)))
             if numbers == "words-under-10":
@@ -319,11 +446,14 @@ def style_check(items, max_words=30, numbers="words-under-10", serial_comma="fla
 
 
 def style(paths, text_col="text", status_col=None, max_words=30, numbers="words-under-10", out=sys.stdout,
-          serial_comma="flag", headings="sentence") -> int:
-    found = style_check(style_texts(paths, text_col, status_col), max_words, numbers, serial_comma, headings)
+          serial_comma="flag", headings="sentence", tally=None) -> int:
+    tally = tally or Tally()
+    found = style_check(style_texts(paths, text_col, status_col, tally), max_words, numbers, serial_comma, headings)
     for where, kind, detail in found:
         print(f"{where}: {kind}: {detail}", file=out)
-    print(f"{len(found)} style flag(s). Flag only: fix by hand against the style sheet.", file=out)
+    if tally.checked:
+        print(f"{len(found)} style flag(s). Flag only: fix by hand against the style sheet.", file=out)
+    tally.close(out)
     return len(found)
 
 
@@ -375,6 +505,14 @@ def _pick(cli, facts, key, cast, default):
 
 
 def main(argv=None) -> int:
+    try:
+        return run(argv)
+    except (OSError, ValueError, RuntimeError, csv.Error, re.error) as exc:
+        print(f"stopped: {exc}", file=sys.stderr)
+        return 2
+
+
+def run(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("cmd", choices=("scan", "apply", "style"))
     p.add_argument("paths", nargs="+")
@@ -397,22 +535,40 @@ def main(argv=None) -> int:
     a.serial_comma = _pick(a.serial_comma, facts, "serial_comma", _choice("flag", "off"), "flag")
     if not a.rules and facts.get("rules_file") and pathlib.Path(facts["rules_file"]).is_file():
         a.rules = facts["rules_file"]
+    elif not a.rules and facts.get("rules_file"):
+        print(f"note: the rules file of the profile was not found and not used: {facts['rules_file']}", file=sys.stderr)
+    if a.only_rules and not a.rules:
+        raise ValueError("--only-rules needs --rules")
+    absent = [x for x in a.paths if not pathlib.Path(x).exists()]
+    if absent:
+        raise ValueError("no such file or folder: " + ", ".join(absent))
     text = "" if a.only_rules else DEFAULT_RULES
     if a.rules:
-        text += "\n" + pathlib.Path(a.rules).read_text(encoding="utf-8")
+        own = load(a.rules)[0]
+        if not parse_rules(own):
+            raise ValueError(f"the rules file {a.rules} holds no rule")
+        text += "\n" + own
     rules = parse_rules(text)
     if _pick(None, facts, "long_dash", _choice("flag", "allow"), "flag") == "allow":
         rules = [r for r in rules if not r[2].startswith("re:" + DASH)]
+    tally = Tally()
+    if a.cmd == "apply":
+        files = list(expand(a.paths, tally.other))
+        for path in files:
+            apply(path, rules, a.write, a.text_col, a.status_col)
+        if not files:
+            print("nothing was checked: no text file found")
+        return 0 if files else 2
     if a.cmd == "style":
         n = style(a.paths, a.text_col, a.status_col, a.max_words, a.numbers, serial_comma=a.serial_comma,
-                  headings=a.headings)
-        return 1 if a.fail and n else 0
-    if a.cmd == "scan":
-        n = scan(a.paths, rules, a.text_col, a.status_col)
-        return 1 if a.fail and n else 0
-    for path in expand(a.paths):
-        apply(path, rules, a.write, a.text_col, a.status_col)
-    return 0
+                  headings=a.headings, tally=tally)
+    else:
+        n = scan(a.paths, rules, a.text_col, a.status_col, tally=tally)
+    if tally.empty():
+        return 2
+    if a.fail and n:
+        return 1
+    return 2 if a.fail and tally.unread else 0
 
 
 if __name__ == "__main__":

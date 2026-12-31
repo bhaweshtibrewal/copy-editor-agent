@@ -2,6 +2,17 @@
 
 All notable changes to Copy Editor Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.1
+
+- Fixed: `apply --write` changed links and code. `leverage => use` turned a link to `/leverage` into `/use`. Links, file names, inline code and fenced code blocks are left alone now.
+- Fixed: a phrase that wraps over two lines, or that has a curly apostrophe, was not found, so `scan --fail` passed.
+- Fixed: a published file saved on Windows was not seen as published and could be rewritten. So could posted rows of a CSV when the status column was misspelled or not named. A column named `status` is used by itself now, and a wrong column name stops the run.
+- Fixed: `style` passed a CSV whose text column does not exist. It also missed a doubled word and a list that wrap over a line.
+- Fixed: `apply` changed every line end of a Windows file and did not show it. Line ends stay.
+- Fixed: a filler phrase at the start of a sentence left its comma behind ("Needless to say, it works" became ", it works").
+- Fixed: a missing path, a file that is not text and a bad rule ended in a crash. An empty folder gave "0 hit(s)". Nothing read is exit code 2 now, and every run says how many texts it checked and what it did not read.
+- Fixed: a status such as "unpublished" or "delivered" counted as published.
+
 ## v0.4.0
 
 - When a task belongs to another agent and the crew's MCP server is not connected, this agent names the one that fits and asks before it opens anything. It never follows a web page.

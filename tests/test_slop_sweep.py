@@ -179,3 +179,100 @@ def test_profile_switches_punctuation():
             assert ss.main(["scan", "e.md", "--fail"]) == 0
             assert ss.main(["style", "d.md", "--fail", "--serial-comma", "flag"]) == 1, "the flag wins"
     _in_empty_dir(body)
+
+
+# Mistakes found on 2026-12-31: apply changed links and code, and a wrapped phrase or a wrong column gave a clean result.
+def _cli(*argv):
+    import subprocess
+    r = subprocess.run([sys.executable, "-I", ss.__file__] + [str(a) for a in argv] + ["--profile", "/no/such/profile.md"],
+                       capture_output=True, text=True, timeout=60)
+    return r.returncode, r.stdout + r.stderr
+
+
+def _file(body, name="d.md"):
+    p = pathlib.Path(tempfile.mkdtemp()) / name
+    p.write_bytes(body if isinstance(body, bytes) else body.encode("utf-8"))
+    return p
+
+
+def test_links_and_code_are_left_alone():
+    keep = ["https://x.example/leverage", "`leverage()`", "``a ` leverage``", "[see](docs/leverage)", "[a]: /leverage", "leverage.md",
+            "docs/leverage.md", '<a href="/leverage">', "```js\nleverage(x)\n```", "~~~\nin order to\n~~~", "www.x.example/leverage",
+            "```\nleverage"]
+    for k in keep:
+        text = "We leverage it.\n\n" + k + "\n"
+        assert ss.fix_text(text, RULES) == "We use it.\n\n" + k + "\n", (k, ss.fix_text(text, RULES))
+    text = "---\nslug: leverage-this\ntitle: Leverage it\n---\nLeverage [leverage](https://x.example/leverage) now.\n"
+    assert ss.fix_text(text, RULES) == "---\nslug: leverage-this\ntitle: Use it\n---\nUse [use](https://x.example/leverage) now.\n"
+    assert "left alone" in _cli("scan", _file("See https://x.example/leverage\n"))[1]
+
+
+def test_a_wrapped_phrase_and_a_curly_quote_are_found():
+    for text in ("We met in\norder to talk.\n", "> in\n> order to talk\n", "in\r\norder to talk\r\n", "Let\u2019s dive in.\n",
+                 "It is not just a tool, it\u2019s a way.\n", "It is not just a\ntool, it's a way.\n", "a game\u2011changer\n"):
+        code, said = _cli("scan", _file(text), "--fail")
+        assert code == 1 and "1 hit(s)" in said, (text, said)
+    assert _cli("scan", _file("We are in\n\norder to go.\n"), "--fail")[0] == 0
+    assert ss.fix_text("We met in\norder to talk.\n", RULES) == "We met to talk.\n"
+
+
+def test_filler_that_opens_a_sentence_takes_its_comma_along():
+    assert ss.fix_text("At the end of the day, we won. Needless to say, it is loud.", RULES) == "We won. It is loud."
+
+
+def test_windows_files_keep_their_line_ends_and_mark():
+    for enc, head in (("utf-8", b""), ("utf-8-sig", b"\xef\xbb\xbf"), ("utf-16", b"\xff\xfe")):
+        p = _file("One.\r\nWe leverage it.\r\n".encode(enc))
+        assert _cli("apply", p, "--write")[0] == 0
+        assert p.read_bytes().startswith(head) and p.read_bytes().decode(enc) == "One.\r\nWe use it.\r\n"
+        assert p.with_name("d.md.bak").read_bytes().decode(enc) == "One.\r\nWe leverage it.\r\n"
+
+
+def test_published_is_seen_in_windows_files_and_as_a_word():
+    for body in ("---\r\nstatus: Published\r\n---\r\nWe leverage it.\r\n", "\ufeff---\nstatus: LIVE\n---\nWe leverage it.\n"):
+        p = _file(body)
+        before = p.read_bytes()
+        assert _cli("apply", p, "--write")[0] == 0 and p.read_bytes() == before, body
+    for word in ("unpublished", "delivered to editor", "draft"):
+        assert not ss.is_published(f"---\nstatus: {word}\n---\nx"), word
+
+
+def test_csv_status_column_protects_or_stops():
+    body = "id,Status,text\n1,Posted,We leverage it\n2,draft,We leverage it\n"
+    p = _file(body, "p.csv")
+    assert _cli("apply", p, "--write")[0] == 0
+    assert "1,Posted,We leverage it" in p.read_text() and "2,draft,We use it" in p.read_text()
+    p = _file(body, "p.csv")
+    code, said = _cli("apply", p, "--write", "--status-col", "state")
+    assert code == 2 and "state" in said and p.read_text() == body
+    for cmd in ("scan", "style"):
+        assert _cli(cmd, p, "--text-col", "body")[0] == 2, cmd
+    p = _file("text\na,b\n", "p.csv")
+    assert _cli("apply", p, "--write")[0] == 2
+    p = _file('text,status\r\n"plain words",draft\r\n', "p.csv")
+    assert "nothing to fix" in _cli("apply", p, "--write")[1]
+
+
+def test_nothing_read_is_never_a_clean_result():
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / "page.html").write_text("<p>We leverage it</p>")
+    for argv in (["scan", d / "typo.md"], ["scan", d], ["style", d], ["apply", d], ["scan", d / "page.html", "--only-rules"]):
+        code, said = _cli(*argv)
+        assert code == 2 and "0 hit" not in said and "0 style" not in said, (argv, said)
+    (d / "ok.md").write_text("Fine.\n")
+    (d / "bad.md").write_bytes(b"caf\xe9 leverage\n")
+    code, said = _cli("scan", d, "--fail")
+    assert code == 2 and "not read" in said and "bad.md" in said and "1 file(s) with other endings" in said, said
+
+
+def test_bad_rules_are_one_line():
+    p = _file("Fine.\n")
+    for body in ("", "# none\n", "re:(\n", " => use\n"):
+        code, said = _cli("scan", p, "--rules", _file(body, "r.txt"))
+        assert code == 2 and said.count("\n") == 1, (body, said)
+
+
+def test_style_reads_over_a_line_end():
+    text = "We ship apples, pears" + chr(44) + "\nand plums to the\nthe shop.\n\n## Billing\nBilling is easy.\n"
+    kinds = [(w, k) for w, k, _ in ss.style_check([("d.md", text)], numbers="off")]
+    assert kinds == [("d.md:1", "comma before final and/or"), ("d.md:2", "doubled word")], kinds
