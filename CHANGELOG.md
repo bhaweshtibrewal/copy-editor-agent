@@ -2,6 +2,17 @@
 
 All notable changes to Copy Editor Agent are listed here. Versions follow semantic versioning.
 
+## v0.5.5
+
+- Fixed: a draft with an empty `status:` was skipped as published when the next line held a word such as "live" or "sent".
+- Fixed: `apply` left a space before the full stop when it removed a filler at the end of a sentence ("We won .").
+- Fixed: `apply --write` on a CSV with two columns of one name wrote the second column over the first. It stops now and writes nothing.
+- Fixed: `style` asked for words in "5 GB", "3 ms", "$5" and "5 May 2026", against our own style sheet. It missed "We hired 5."
+- Fixed: `style` read a heading and a bullet list without full stops as one long sentence. Code and front matter are left out there too.
+- Fixed: `style` found "e-mail" beside "email" only when the file with the hyphen came first.
+- Fixed: `voice_card.py` read bullets that begin with a star as running text and a ruled line as an empty paragraph.
+- Fixed: `voice_card.py` said nothing about files it does not read, such as Word files. It counts them now.
+
 ## v0.5.4
 
 - The public text no longer names specific AI tools: it says any AI assistant or agent.

@@ -96,3 +96,24 @@ def test_the_worked_example_is_what_the_scripts_print():
     out = io.StringIO()
     ss.scan([ROOT / "examples" / "own-draft.md"], ss.parse_rules(ss.DEFAULT_RULES) + ss.tell_rules(), out=out)
     assert out.getvalue().replace(str(ROOT / "examples") + "/", "").strip() in text
+
+
+def test_star_bullets_count_and_a_rule_is_no_paragraph():
+    paras, bullets = V.paragraphs("* one item\n* two items\n> * three\n- four\n**Bold** start of a text.\n")
+    assert bullets == 4 and [t.split() for _, t in paras] == [["Bold", "start", "of", "a", "text."]]
+    for rule in ("---", "* * *", "- - -", "___", "***"):
+        paras, bullets = V.paragraphs(f"One text.\n\n{rule}\n\nTwo texts.\n")
+        assert bullets == 0 and [t for _, t in paras] == ["One text.", "Two texts."], (rule, paras)
+
+
+def test_files_that_are_left_out_are_counted():
+    piece = "I walk to the shop and buy bread there today. " * 20
+    d = folder(a=piece, b=piece, c=piece)
+    (d / "d.docx").write_bytes(b"x")
+    (d / ".DS_Store").write_bytes(b"x")
+    (d / "e.md").symlink_to(d / "a.md")
+    code, said = run(d)
+    assert code == 0 and "not read: 1 file(s) with other endings" in said and "not read: 1 link(s) to other files" in said, said
+    (d / "a.md").unlink()
+    code, said = run(d)
+    assert code == 2 and "not read: 1 file(s) with other endings" in said, said

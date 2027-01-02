@@ -54,8 +54,11 @@ def paragraphs(text):
     text = re.sub(r"^(`{3,}|~{3,}).*?(?:^\1[^\n]*|\Z)", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S | re.M)
     out, now, start, bullets = [], [], 0, 0
     for n, line in enumerate(text.split("\n") + [""], 1):
+        star = re.match(r"[ \t>]*\*[ \t]+(?=\S)", line)
+        if re.fullmatch(r"[ \t>]*([-*_=])(?:[ \t]*\1){2,}[ \t]*", line):
+            line, star = "", None  # a ruled line
         line = re.sub(r"\]\([^)]*\)|https?://\S+|[*_`>]", " ", line).strip()
-        bullet = re.match(r"(?:[-+\u2022]|\d+[.)])\s+(.*)", line)
+        bullet = re.match(r"(?:[-+\u2022]|\d+[.)])\s+(.*)", line) or star
         if bullet:
             bullets += 1
         if not line or bullet or line.startswith(("#", "|")):
@@ -94,8 +97,8 @@ def measure(text):
 
 def load(paths, col):
     """([(name, text)], files that could not be read)."""
-    out, bad = [], []
-    for path in ss.expand(paths):
+    out, bad, other, links = [], [], [], []
+    for path in ss.expand(paths, other, links):
         try:
             text = ss.load(path)[0]
         except (OSError, ValueError) as exc:
@@ -105,6 +108,8 @@ def load(paths, col):
             out += [(f"{path.name} row {i}", r[col] or "") for i, r in enumerate(ss.csv_rows(text, col, None)[1], 2)]
         else:
             out.append((path.name, text))
+    other = [p for p in other if not os.path.basename(p).startswith(".")]
+    bad += [f"{len(x)} {what}" for x, what in ((other, "file(s) with other endings"), (links, "link(s) to other files")) if x]
     return out, bad
 
 
@@ -180,6 +185,7 @@ def main(argv=None):
     ap.add_argument("--out", help="write the card to this new file")
     ap.add_argument("--text-col", default="text", help="the column of a .csv that holds the text")
     a = ap.parse_args(argv)
+    bad = []
     try:
         absent = [p for p in a.own + ([a.draft] if a.draft else []) if not os.path.exists(p)]
         if absent:
@@ -208,6 +214,8 @@ def main(argv=None):
                 fh.write(card(pieces, names))
     except (OSError, ValueError, ss.csv.Error) as exc:
         print(f"nothing was measured: {exc}", file=sys.stderr)
+        for b in bad:
+            print(f"not read: {b}", file=sys.stderr)
         return 2
     print(f"measured {len(pieces)} of your pieces, {words:,} words" + (f"; {len(texts) - len(pieces)} held no running text" if len(texts) > len(pieces) else ""))
     for b in bad:

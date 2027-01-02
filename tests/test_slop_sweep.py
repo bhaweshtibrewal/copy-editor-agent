@@ -336,3 +336,55 @@ def test_control_codes_are_written_out():
     p = _file("We utilize \x1b[2J‮it.\n")
     code, said = _cli("apply", p)
     assert code == 0 and "\x1b" not in said and "‮" not in said and "\\x1b" in said
+
+
+# Script sweep of 2 Jan 2027: each of these gave a wrong answer that looked right.
+def test_an_empty_status_does_not_borrow_the_next_line():
+    assert not ss.is_published("---\nstatus:\ntitle: How we went live\n---\nx\n")
+    assert not ss.is_published("---\r\nstatus: \r\ntitle: Sent\r\n---\r\nx\r\n")
+    for text in ("---\nstatus:\n  published\n---\n", "---\nstatus:\n- live\n---\n", "---\nstatus:live\n---\n", "---\ntitle: a\nstatus: \"Posted\"\n---\n"):
+        assert ss.is_published(text), text
+
+
+def test_a_removed_filler_leaves_no_space_before_a_mark():
+    fix = lambda t: ss.fix_text(t, RULES)  # noqa: E731
+    assert fix("We won at the end of the day. Next!") == "We won. Next!"
+    assert fix("We won, at the end of the day.") == "We won."
+    assert fix("But at the end of the day, we ship.") == "But, we ship."
+    assert fix("We won at the end of the day\nand left.") == "We won \nand left."
+
+
+def test_two_csv_columns_with_one_name_are_never_mixed_up():
+    import tempfile
+    p = pathlib.Path(tempfile.mkdtemp()) / "d.csv"
+    was = "text,note,note,status\nWe utilize it,first,second,draft\n"
+    p.write_text(was, encoding="utf-8")
+    code, said = _cli("apply", p, "--write")
+    assert code == 2 and "two columns" in said and p.read_text(encoding="utf-8") == was, said
+    p.write_text("text,,,status\nWe utilize it,,,draft\n\nWe utilize it\n", encoding="utf-8")
+    assert _cli("apply", p, "--write")[0] == 0 and p.read_text(encoding="utf-8").startswith("text,,,status\nWe use it,,,draft\n")
+
+
+def _numbers(text):
+    return [x[0] for _, k, x in ss.style_check([("n.md", text)]) if k == "numeral under 10"]
+
+
+def test_numerals_with_a_unit_or_in_a_date_stay():
+    assert _numbers("It needs 5 GB, 3 ms, 2 kg and $5. We met on 5 May 2026, January 5, 2026 and 7 March.") == []
+    assert _numbers("1. First\n2) Second\n## 3. Third\n> 4. Fourth\n- 5. Fifth\nVersion 1.5 costs 5,000.") == []
+    assert _numbers("We hired 5. They took 3, then 4 more. Marketing 6 and (7) gigs for 8 msgs.") == list("534678")
+
+
+def test_bullets_headings_and_code_are_no_long_sentence():
+    long = lambda t: [x for _, k, x in ss.style_check([("l.md", t)], numbers="off", headings="off") if k == "long sentence"]  # noqa: E731
+    bullets = "".join(f"{mark} one short item here\n" for mark in ("-", "*", "+", "1.", "2)") * 4)
+    assert long("# A list\n" + bullets) == []
+    assert long("---\ntitle: a\n" + "key: some words here\n" * 12 + "---\n\n```\n" + "code here " * 40 + "\n```\n| a | b |\n") == []
+    assert long("# A heading\nIt " + "goes on\nand " * 20 + "stops.\n")[0].startswith("62 words: It goes on and")
+    assert long("- " + "word " * 31)[0].startswith("32 words: - word")
+
+
+def test_a_joined_spelling_is_seen_in_any_order():
+    for pair in (("Send an email.", "Send an e-mail."), ("Send an e-mail.", "Send an email.")):
+        found = ss.style_check([("a", pair[0]), ("b", pair[1])])
+        assert [x for _, _, x in found] == ["e-mail vs email"], found

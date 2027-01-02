@@ -169,7 +169,7 @@ def is_published(text: str) -> bool:
     m = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)\r?\n---", text, re.S)
     if not m:
         return False
-    st = re.search(r"^status:\s*(.+)$", m.group(1), re.M | re.I)
+    st = re.search(r"^status:[ \t]*([^\r\n]+|(?:\r?\n(?:[ \t]+|- )[^\r\n]*)+)", m.group(1), re.M | re.I)
     return bool(st and PUBLISHED.search(st.group(1)))
 
 
@@ -241,6 +241,8 @@ def fix_text(text: str, rules) -> str:
                 pos += 1  # "Filler, y" becomes "Y"
                 while pos < len(text) and text[pos] in " \t":
                     pos += 1
+            if text[pos:pos + 1] in tuple(",.;:!?)"):  # no space is left before a mark
+                parts[-1] = parts[-1].rstrip(" \t," if text[pos] in ".;:!?" else " \t")
             if m.group(0)[:1].isupper() and pos < len(text):
                 parts.append(text[pos].upper())
                 pos += 1
@@ -294,6 +296,15 @@ def csv_rows(text: str, text_col: str, status_col: str | None):
     if any(None in r for r in rows):
         raise ValueError("a row has more cells than the header")
     return fields, rows, status_col or next((f for f in fields if f.strip().lower() == "status"), None)
+
+
+def same_cells(old, new, fields, text_col, path):
+    """Stop when a cell outside the text column would change, as with two columns of one name."""
+    a, b = ([r for r in csv.reader(io.StringIO(t, newline="")) if r] for t in (old, new))
+    own = len(fields) - 1 - fields[::-1].index(text_col)
+    for x, y in zip(a, b):
+        if any(i != own and (x[i] if i < len(x) else "") != cell for i, cell in enumerate(y)):
+            raise ValueError(f"{path}: two columns have the same name, so another cell would change; nothing written")
 
 
 def skipped_row(row, status_col):
@@ -401,6 +412,8 @@ def apply(path: pathlib.Path, rules, write=False, text_col="text", status_col=No
         w.writeheader()
         w.writerows(rows)
         new = buf.getvalue() if changed else text
+        if changed:
+            same_cells(text, new, fields, text_col, path)
     else:
         if is_published(text):
             print(f"{shown(str(path))}: published, never rewritten", file=out)
@@ -432,6 +445,13 @@ DATE_FORMS = {
     "day month (31 January 2026)": re.compile(r"\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}\b"),
     "month day (January 31, 2026)": re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}, \d{4}\b"),
 }
+MONTH = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b"
+# Numerals that stay: the number of a list item, a day of a month and a number with a unit (references/style-sheet.md).
+NUMERAL_STAYS = re.compile(rf"^[\s>#*+-]*\d[.)]\s|\b{MONTH}\.? \d\b|\b\d {MONTH}"
+                           r"|\b\d (?:[kKMGTP]i?B|ms|ns|s|sec|min|h|hrs?|mm|cm|m|km|mg|g|kg|ml|l|px|pt|rem|em|k?W|[kMG]?Hz|\u00b0[CF])\b")
+# For sentence length: front matter and code are left out, a heading, a list item and a table row each stand alone.
+NOT_PROSE = re.compile(r"\A\ufeff?---[ \t]*\n.*?\n---[ \t]*(?:\n|\Z)|^[ \t>]*(`{3,}|~{3,}).*?(?:^[ \t>]*\1[^\n]*$|\Z)", re.S | re.M)
+BLOCK = re.compile(r"\n(?=[ \t]*\n|[ \t>]*(?:[-*+\u2022]|\d+[.)])[ \t]|[ \t]*\||#{1,6}[ \t])")
 
 
 def style_texts(paths, text_col="text", status_col=None, tally=None):
@@ -474,7 +494,7 @@ def title_case(heading: str) -> bool:
 
 def style_check(items, max_words=30, numbers="words-under-10", serial_comma="flag", headings="sentence"):
     """Return flag-only findings as (label, kind, detail). Nothing is ever rewritten by this check."""
-    found, spellings, dates, joined = [], {}, {}, {}
+    found, spellings, dates, plain = [], {}, {}, set()
     for label, text in items:
         text = text.replace("\r\n", "\n")
         lines = text.split("\n")
@@ -502,9 +522,10 @@ def style_check(items, max_words=30, numbers="words-under-10", serial_comma="fla
                 if not m.group(1).isdigit():
                     found.append((f"{label}:{n}", "doubled word", m.group(0)))
             if numbers == "words-under-10":
-                for m in re.finditer(r"(?<![\w.,/:-])([1-9])(?![\w.,/:%-])", line):
+                for m in re.finditer(r"(?<![\w.,/:$€£₹-])([1-9])(?![\w/:%-]|[.,]\d)", NUMERAL_STAYS.sub(lambda m: "x" * len(m.group(0)), line)):
                     found.append((f"{label}:{n}", "numeral under 10", f"{m.group(1)} (style sheet: write '{NUMBER_WORDS[int(m.group(1)) - 1]}')"))
-        for sent in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", text)):
+        prose = re.sub(r"(?m)^(#{1,6}[ \t].*)$", r"\1\n", NOT_PROSE.sub("\n\n", text))
+        for sent in (s for block in BLOCK.split(prose) for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", block).strip())):
             words = len(sent.split())
             if words > max_words:
                 found.append((label, "long sentence", f"{words} words: {sent[:60]}..."))
@@ -515,14 +536,13 @@ def style_check(items, max_words=30, numbers="words-under-10", serial_comma="fla
                     spellings.setdefault((a, b), set()).add(w)
         for w in re.findall(r"\b[a-z]+-[a-z]+\b", low):
             spellings.setdefault((w, w.replace("-", "")), set()).add(w)
-            joined.setdefault(w.replace("-", ""), set()).add((w, w.replace("-", "")))
-        for w in re.findall(r"\b[a-z]{4,}\b", low):
-            for key in joined.get(w, ()):
-                spellings[key].add(w)
+        plain.update(re.findall(r"\b[a-z]{4,}\b", low))
         for form, rx in DATE_FORMS.items():
             if rx.search(text):
                 dates.setdefault(form, []).append(label)
     for pair, seen in spellings.items():
+        if "-" in pair[0] and pair[1] in plain:
+            seen.add(pair[1])
         if len(seen) > 1:
             found.append(("file set", "inconsistent spelling", " vs ".join(sorted(seen))))
     if len(dates) > 1:
